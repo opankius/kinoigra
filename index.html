@@ -1,0 +1,2832 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title>Угадай фильм по кадру</title>
+    <style>
+        :root {
+            --bg-color: #141414;
+            --card-bg: #1f1f1f;
+            --accent: #ff6600;
+            --accent-hover: #e55b00;
+            --text-main: #f5f5f5;
+            --text-muted: #999999;
+            --correct: #2e7d32;
+            --wrong: #c62828;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-main); display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 16px; }
+        .game-container { background-color: var(--card-bg); border-radius: 12px; max-width: 680px; width: 100%; padding: 24px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6); }
+        #auth-screen { text-align: center; padding: 20px 10px; }
+        #auth-screen h1 { font-size: 26px; margin-bottom: 10px; color: var(--accent); }
+        #auth-screen p { color: var(--text-muted); margin-bottom: 20px; }
+        .nickname-input { width: 100%; max-width: 320px; padding: 12px 16px; border-radius: 8px; border: 2px solid #3d3d3d; background-color: #2c2c2c; color: #fff; font-size: 16px; margin-bottom: 16px; text-align: center; outline: none; }
+        .nickname-input:focus { border-color: var(--accent); }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #333; font-size: 16px; font-weight: 600; flex-wrap: wrap; gap: 10px; }
+        .player-badge { color: var(--text-muted); font-size: 14px; }
+        .player-badge span { color: #fff; font-weight: 700; }
+        .score-box span { color: var(--accent); font-weight: 700; }
+        .meta-bar { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--text-muted); margin-bottom: 6px; font-weight: 600; }
+        .difficulty-badge { color: #ffa500; }
+        .timer-wrapper { width: 100%; height: 6px; background-color: #333; border-radius: 3px; overflow: hidden; margin-bottom: 16px; }
+        .timer-bar { height: 100%; width: 100%; background-color: var(--accent); transition: width 0.1s linear, background-color 0.3s; }
+        .frame-wrapper { width: 100%; aspect-ratio: 16 / 9; background-color: #000; border-radius: 8px; overflow: hidden; margin-bottom: 16px; display: flex; justify-content: center; align-items: center; border: 1px solid #333; }
+        #movie-frame { width: 100%; height: 100%; object-fit: contain; display: block; }
+        .lifelines { display: flex; gap: 10px; margin-bottom: 16px; }
+        .lifeline-btn { flex: 1; background-color: #2a2a2a; color: #f5f5f5; border: 1px solid #444; border-radius: 8px; padding: 10px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+        .lifeline-btn:hover:not(:disabled) { border-color: var(--accent); background-color: #353535; }
+        .lifeline-btn:disabled { opacity: 0.35; cursor: not-allowed; text-decoration: line-through; }
+        .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        @media (max-width: 520px) { .options-grid { grid-template-columns: 1fr; } }
+        .option-btn { background-color: #2c2c2c; color: var(--text-main); border: 2px solid #3d3d3d; border-radius: 8px; padding: 14px 16px; font-size: 15px; font-weight: 500; cursor: pointer; transition: all 0.2s ease; text-align: center; }
+        .option-btn:hover:not(:disabled) { background-color: #383838; border-color: var(--accent); }
+        .option-btn:disabled { cursor: default; }
+        .option-btn.hidden-5050 { opacity: 0.2; pointer-events: none; }
+        .option-btn.correct { background-color: var(--correct); border-color: #4caf50; color: #fff; }
+        .option-btn.wrong { background-color: var(--wrong); border-color: #ef5350; color: #fff; }
+        #game-over { display: none; text-align: center; padding: 10px; }
+        #game-over h2 { font-size: 26px; margin-bottom: 8px; }
+        #game-over p { font-size: 17px; color: var(--text-muted); margin-bottom: 20px; }
+        #final-score { color: var(--accent); font-weight: 700; font-size: 22px; }
+        .leaderboard { background-color: #181818; border-radius: 8px; padding: 16px; margin: 20px 0; text-align: left; border: 1px solid #333; }
+        .leaderboard h3 { font-size: 16px; color: var(--accent); margin-bottom: 12px; text-align: center; }
+        .leaderboard-row { display: flex; justify-content: space-between; padding: 8px 10px; border-bottom: 1px solid #2a2a2a; font-size: 15px; }
+        .leaderboard-row:last-child { border-bottom: none; }
+        .leaderboard-row.current-user { background-color: rgba(255, 102, 0, 0.15); border-radius: 4px; font-weight: 700; }
+        .primary-btn { background-color: var(--accent); color: #fff; border: none; border-radius: 8px; padding: 14px 28px; font-size: 16px; font-weight: 600; cursor: pointer; transition: background-color 0.2s; }
+        .primary-btn:hover { background-color: var(--accent-hover); }
+        .secondary-btn { background-color: transparent; color: var(--text-muted); border: 1px solid #444; border-radius: 8px; padding: 10px 18px; font-size: 14px; cursor: pointer; margin-left: 10px; }
+        .secondary-btn:hover { color: #fff; border-color: #777; }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <div id="auth-screen">
+        <h1>КИНОИГРА</h1>
+        <p>Введи своё имя, чтобы попасть в таблицу рекордов</p>
+        <div>
+            <input type="text" id="player-name-input" class="nickname-input" placeholder="Твой никнейм" maxlength="20">
+        </div>
+        <button class="primary-btn" onclick="loginAndStart()">Начать игру</button>
+    </div>
+
+    <div id="quiz-area" style="display: none;">
+        <div class="header">
+            <div class="player-badge">Игрок: <span id="display-name">Гость</span></div>
+            <div class="score-box">Очки: <span id="score">0</span></div>
+            <div id="lives">❤️❤️❤️</div>
+        </div>
+
+        <div class="meta-bar">
+            <div class="difficulty-badge" id="difficulty-label">Сложность: 1/5 (+10 очк.)</div>
+            <div>Осталось: <span id="timer-sec">15</span> сек.</div>
+        </div>
+        <div class="timer-wrapper">
+            <div class="timer-bar" id="timer-bar"></div>
+        </div>
+
+        <div class="frame-wrapper">
+            <img id="movie-frame" src="" alt="Кадр из фильма">
+        </div>
+
+        <div class="lifelines">
+            <button class="lifeline-btn" id="btn-5050" onclick="useFiftyFifty()">🌓 50 на 50 (1)</button>
+            <button class="lifeline-btn" id="btn-skip" onclick="useSkip()">⏭ Пропустить кадр (1)</button>
+        </div>
+
+        <div class="options-grid" id="options"></div>
+    </div>
+
+    <div id="game-over">
+        <h2>Игра окончена!</h2>
+        <p>Результат игрока <strong id="final-name"></strong>: <span id="final-score">0</span> очков</p>
+        
+        <div class="leaderboard">
+            <h3>🏆 Таблица рекордов (Топ-10)</h3>
+            <div id="leaderboard-list"></div>
+        </div>
+
+        <div>
+            <button class="primary-btn" onclick="startGame()">Сыграть ещё раз</button>
+            <button class="secondary-btn" onclick="changePlayer()">Сменить игрока</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const TAG_WEIGHTS = {
+    franchise: 10,
+    director: 5,
+    genre: 3,
+    decade: 2,
+    country: 1
+};
+
+const moviesDatabase = [
+{
+        "title": "Матрица (1999)",
+        "difficulty": 1,
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/bb974336-fc3c-4b6f-a542-d7770c398b60/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/4acf61c9-8e93-4f59-b31c-3ecfcee350ec/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/5ec119b7-672e-477f-bc49-c6cf667520ff/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/8c553646-a385-4c07-b6c5-a71f68a81fed/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/12fcf603-7041-48bb-a1ba-cb06cd645610/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/20ebdce2-ada3-4a44-bc3a-76173a05487e/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1599028/7aaeeac4-ca84-406b-8ce3-6221b0fe5a95/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/b2ebba04-ad47-4eff-af96-3add65d75198/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/fe9e9241-e738-4017-a9ee-b2c3c3f46f56/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/7626ae7f-75d9-4113-8edf-ad5a01fc3174/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/49a9134c-c0e3-4edc-b188-1d63756f3505/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/aa18d33b-a806-49f4-8e9c-44ab4627e21a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/e4ca38bd-a93c-4c78-b335-b23c6759f42e/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/39799730-da60-46bb-a1e4-7553a7a1a584/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/e0690cb9-250c-4d02-8533-6340139c7b68/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/32b260ad-1756-4cc9-b85f-1e869082567a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/d2530806-aef0-42f1-8deb-d212a0e76ffc/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/761937a8-9a92-4fa4-902b-72f15267f449/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/9702b83c-4b33-4a60-b430-91bc98af6f17/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/bb22cb28-f9a4-4227-9425-6aa6baf7b805/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "лана вачовски",
+                "лилли вачовски"
+            ],
+            "genre": [
+                "боевик",
+                "фантастика"
+            ],
+            "decade": [
+                "1990е"
+            ],
+            "country": [
+                "австралия",
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Начало (2010)",
+        "difficulty": 1,
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/5bc86e3a-652f-4a8f-8b4b-aeebed05e1c2/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/b6dd5c6f-9907-4eaf-a6c4-34191b5ae04e/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/eb784633-8800-426c-99e1-307dff620dfc/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/ede3cfcd-4030-4a6e-b01b-30b472626604/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/8508b991-a345-41d2-a213-4f322e93ce42/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/fcff1646-6294-48ea-b8d6-9be7429bd3c4/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/56cd560e-88cb-4464-b45f-1de1f4cb68c1/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/70a3871e-e58c-4ad5-8cca-3d1f5dc138a0/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/619e15e3-2257-46f2-ab4b-335b2b3a4a17/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/1fa471ed-94b9-4f50-af3f-74209084fda2/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/031ffabf-90ca-4cbd-917f-ed52f1b1c3ac/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/62f42590-b4d3-4581-a1d1-eec8d15cdcd2/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/a331ad85-8d49-4642-91fa-857a5adc8a93/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/07945a85-c437-41b1-bccf-f1a45b2be224/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/34b6aa50-6d81-44ed-aa86-bdc25e723c1b/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/9c855f86-8b00-4b78-bfd4-297840dbbf30/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/f2fd7d33-5259-4f35-b4fb-2392930985e9/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/a5d2dc57-63e3-43f7-a16f-a12a3872c501/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/03cc11db-aaa5-48f3-ae3e-85512bd6278d/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/c1bc4e4b-7f6a-4492-8adf-593c55ceb636/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "кристофер нолан"
+            ],
+            "genre": [
+                "боевик",
+                "детектив",
+                "драма",
+                "триллер",
+                "фантастика"
+            ],
+            "decade": [
+                "2010е"
+            ],
+            "country": [
+                "великобритания",
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Бойцовский клуб (1999)",
+        "difficulty": 1,
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/c77d6ce2-df98-4f5f-9606-85a1494fe32d/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/0e84584a-98dd-4096-b366-a1538e9fca76/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/6da2c9ff-3a02-49c7-a5f8-9bce7806b82d/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/4b233f3c-82b7-4e74-89ca-5d2697b499c8/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/8990da44-c0ce-4e5c-bc98-80bde7a9bb47/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/700d3ba7-fe28-47a8-835c-bd327953c027/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/58c5bd9f-860f-4c12-9c77-8575a3846311/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/4af2156a-99e0-4c3d-b6f1-5f4c7500324a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/d38b32ee-0bd5-48bd-b812-6bbf85f4478b/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/33598728-e964-4a79-b61d-8a098297d177/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/03a79ee5-8c93-4401-b0a6-0ecfd93fdb72/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/30e31afd-d0d6-45c8-a9c4-b09b8dda2203/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/a3436745-a8e8-4022-a77f-b4123b36206a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1599028/ef7f2b50-9615-4805-be77-130de4cc926d/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/84e0beb7-be4b-41b0-82c4-aaece2ac8a99/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/921f7b3c-4a52-4b8a-903c-c14742c5db40/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/262b954b-4a95-43ed-a354-78f5b764a714/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/78f9ed20-94ae-4d90-aeeb-4a4ec821d3cf/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1898899/25fcb7fc-5de8-4806-b19c-4c243713b646/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/2c13021f-4a44-4d8d-99e7-4430b629c09d/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "дэвид финчер"
+            ],
+            "genre": [
+                "драма",
+                "криминал",
+                "триллер"
+            ],
+            "decade": [
+                "1990е"
+            ],
+            "country": [
+                "германия",
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Побег из Шоушенка (1994)",
+        "difficulty": 1,
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/a9b7373f-8165-4d2f-a960-8caa2fb38cc1/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/92cb6b5c-aaa5-4d7c-aed9-c9939518204e/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/a28e01da-fc3a-4561-968b-493b59c4af8b/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/1cb90622-458c-4bae-bfb1-f477e177c139/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/b7fa3690-400b-4386-bf63-0181bfa47aa6/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/11b832e7-2e6e-4db1-8077-46d4b807a6b5/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/9e5b639b-4c6f-443e-8b95-911673258725/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/522a7440-c128-4f8b-bce0-78e5015085bc/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/b42d3573-d32c-4172-985a-185f4de9a88f/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/bb74dca7-d662-409b-9d32-b1422b7acb2e/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/3f4af917-1cc2-41f8-9c5f-992a7172f632/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1898899/41864b7f-996d-4fa6-a988-d9dab27de2b9/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/4f032173-d0c8-41e7-a2a8-233f3b9e9cb6/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/4f0f0e31-4f8d-43cf-9c95-1a4d42606ba1/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/55d72401-ba33-4cf5-924f-822c45486261/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/8b2e4662-a75b-49bb-a64c-0c99e6779bea/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/3850c9c6-6349-49e1-8666-f354cf28d128/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/87e1578e-8b3e-4adb-ba33-6d93ef17e2ca/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/f1c70b22-f327-45d5-9dee-50f694a89d1c/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/15a79875-4799-46fd-b51b-d3a9b42cdfe3/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "фрэнк дарабонт"
+            ],
+            "genre": [
+                "драма"
+            ],
+            "decade": [
+                "1990е"
+            ],
+            "country": [
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Форрест Гамп (1994)",
+        "difficulty": 1,
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/3846bc54-e59c-47a1-9ec3-b7cd7e9fee3d/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/9f5547a1-b1c8-489a-a01b-588e023400c3/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/d2fc8b87-0a62-4d9a-b544-620449318ac7/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/35b65f55-574e-4e49-aaa5-77cff9d988f5/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/ed19bd79-a1b7-4de5-ad49-0309e09ba10e/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/b9168e2e-65cb-47fc-a48a-9a6aca08aca4/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/0b7d304a-f4a1-4285-a022-1db9647480dc/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/fa62e903-fe94-4924-9114-609bf9603e54/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/a6d9ea50-1b67-42c8-9be2-cd4f8868fcc1/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/6387a7c1-3f25-461f-992b-769c69b657a1/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/d69ed082-4b37-4b8e-9eae-34f058d85c7c/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/08c73649-a6be-4683-a842-dd6093547817/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/60ffcf85-3072-42e3-abba-3098e598be75/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/61bd8991-ded3-466d-9e0d-19367b586f65/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/a4b7754e-b3f8-4098-8a8e-06489da88e37/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/9f30b297-ca4c-4acc-8719-59833f6ac746/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/39fc6d04-422e-4636-b87d-a8c200b9cca5/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/bd3d78ab-f81a-4460-a94b-7a257932831b/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/9109c9b7-d2d2-4e8f-af19-7dcfe3884b73/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/49c93dbe-24c0-498f-9192-0f42fa34b395/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "роберт земекис"
+            ],
+            "genre": [
+                "военный",
+                "драма",
+                "история",
+                "комедия",
+                "мелодрама"
+            ],
+            "decade": [
+                "1990е"
+            ],
+            "country": [
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Зеленая миля (1999)",
+        "difficulty": 1,
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/8e33c220-1026-4d8c-a9e5-00ddd117e061/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/d84e3c13-f986-48be-85b1-0f3c792832c2/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/88e5b00f-6d3f-4778-9748-b2932d3e5da4/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/b75caa26-18a1-4eda-9016-f144ef910ce5/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/be796010-a0c6-4198-b352-8962c30a9244/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/a32dc7b7-9ebd-4fd5-a2be-01d616e78e9e/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/f8f3335e-fa07-4e2a-9373-9eea7418a495/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/abd01277-7761-481b-becf-2101cd5fb854/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/32cf0a14-c97b-4645-b778-acb816fb6024/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/c6f19e6f-79dc-43de-80cc-11d8b31fac34/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/397d9424-19ab-4a65-8da1-49bd06f9faf5/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/181af89c-f9ce-4ce5-b8a2-ef2c602c9519/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/68c2d215-4fb1-481d-8920-82c1f7569e9a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/d7571e0c-5402-4d50-ad84-3155ad867bcc/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/8e9cfa8b-64a2-4c9a-b749-d8046420559d/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/46277870-698b-457b-ba2d-40141434d4a3/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/4cee9c5e-b5b1-4af2-8db5-1fe179c1ccc7/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/4865fa91-d126-4fee-ba91-b86c3cb95f4e/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/f19d3c21-d34f-4c86-bd24-8da47164dc6a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/48db709b-c524-4914-b79a-86f7f122ea4e/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "фрэнк дарабонт"
+            ],
+            "genre": [
+                "драма",
+                "криминал",
+                "фэнтези"
+            ],
+            "decade": [
+                "1990е"
+            ],
+            "country": [
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Криминальное чтиво (1994)",
+        "difficulty": 1,
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/c94e9544-2300-4a01-913e-a0fb1a105a17/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/d03d758d-31d5-4430-b1b3-c20ed2e242d1/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/0ae4463e-51f6-45b2-8f24-5e46496e1ee0/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/f1c1da7c-7157-4ad7-99c3-71a4d30e2dc8/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1599028/4547942d-7359-4529-b953-ec41e415140e/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/b70c4e83-cb73-40ff-a663-a83dabd884de/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/273e606f-a4aa-45eb-8368-639af8612e1c/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/635f9217-484b-40c1-920f-86148a715da9/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/4fd71a31-dcab-4364-ba05-bcfd80360be4/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/ca57faa1-448c-46d8-b3a4-a8c3b5252787/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/b07f9238-7a8c-43ea-a5e7-e1aa03ce4db3/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/5eaafa4a-a832-4e25-b008-fe687113fb76/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/9ce2e28b-574a-43a8-9dbd-a48e5365a66d/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/b4d48c4f-0ec2-443b-85c7-a36d22a36073/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/9b013d60-3fda-4518-9ff7-4dcaa4805be6/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/3f11274e-9c55-4f98-8020-7ebdc332e1fb/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1898899/7fbf45c7-4b05-4558-8c4a-41271422f4ac/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/1520c4b3-f3e7-4f25-955a-e908aa86cdc9/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/e7d9e5e6-642c-441e-af76-385256925a03/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1599028/bafe7596-32dc-4f5e-8b1b-a28e27b0c3f6/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "квентин тарантино"
+            ],
+            "genre": [
+                "драма",
+                "криминал"
+            ],
+            "decade": [
+                "1990е"
+            ],
+            "country": [
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Брат (1997)",
+        "difficulty": 1,
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/67f15028-0dfb-4fcc-a77a-925180c3b025/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/a6d9ff4f-ae40-49ba-86c4-68ec3328fd7f/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/55abe172-6b29-425d-bbc8-07ea20e039e0/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/49b24775-4a1b-4121-8e85-ccadf31ff413/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/471b833c-95b9-4095-866c-1d05c7769eb2/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/7270f5ac-1d3d-45c8-b9b9-186ce1da8c47/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/053a6af1-608b-4daf-8497-acee94dd3303/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/2f613218-bad7-4417-b2bb-f45bf0d53cc2/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/c6f94f44-bfa1-41ce-a44c-047343b9aef7/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/b6b39e80-60d5-418b-8182-bdc75909839c/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/ba227e60-ef11-4b10-ad38-cdb987eaf589/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1898899/0c6e9952-db0f-4be1-a35a-bd83d8734c59/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1898899/6037a11d-73f6-4c2f-9cf6-4e8064b303a2/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/f11cddda-d7fc-4d9c-b946-40ad2f3a3bf9/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/c9b6d807-74d4-402b-9c1b-c4eaeb569490/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/ecf949dc-0b81-47e6-94dc-943f034ee3ac/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/5d9e1209-9c87-4a30-b0ed-8866e6f55b11/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/018a0d97-bda4-4679-b62e-7f0ab9e9af74/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/57ffc59d-01db-4055-998e-be740b535950/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/3c8e02d8-d40f-4d9c-b873-59c7908ab692/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "алексей балабанов"
+            ],
+            "genre": [
+                "боевик",
+                "драма",
+                "криминал"
+            ],
+            "decade": [
+                "1990е"
+            ],
+            "country": [
+                "россия"
+            ]
+        }
+    },
+    {
+        "title": "Брат 2 (2000)",
+        "difficulty": 1,
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/3806cbf3-a559-42bc-8831-81be86f884dd/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/60096bcd-8584-46f1-b1bd-01573c98a0fc/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/59450605-13f5-4861-9aa3-81117eb8965f/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1898899/4a3c869f-afce-4911-b602-17baf7cf0f54/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/f031cfd9-a3a4-42f9-b6d1-2bcabf5b704d/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1599028/83a7a1f2-5d7f-405d-9864-bf88e2e1553a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/f463455e-9b8b-4d58-b341-327345a6796d/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/c2845a36-2100-4437-983b-fd312f9bdaea/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/6201401/97165044-1303-4be8-be22-7b91c117a5c9/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/6201401/97165044-1303-4be8-be22-7b91c117a5c9/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/c2845a36-2100-4437-983b-fd312f9bdaea/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/6167c81e-92a7-4d2e-a717-08119cb1bbcd/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/f463455e-9b8b-4d58-b341-327345a6796d/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/83a7a1f2-5d7f-405d-9864-bf88e2e1553a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/f031cfd9-a3a4-42f9-b6d1-2bcabf5b704d/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1898899/4a3c869f-afce-4911-b602-17baf7cf0f54/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/59450605-13f5-4861-9aa3-81117eb8965f/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/60096bcd-8584-46f1-b1bd-01573c98a0fc/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/3806cbf3-a559-42bc-8831-81be86f884dd/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "алексей балабанов"
+            ],
+            "genre": [
+                "боевик",
+                "криминал"
+            ],
+            "decade": [
+                "2000е"
+            ],
+            "country": [
+                "россия",
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Один дома (1990)",
+        "difficulty": 1,
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/2839856c-fe25-4836-93ed-fb026572d0a7/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/0a0176fb-d563-4db6-9c97-9454bb3435ed/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/82a7148f-b4c2-4a7d-b2ea-10805acace09/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/6d0fa8de-47e1-4ebb-8d46-b3d3e2308376/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/564d40b9-8c76-4864-8249-7fa8a9819003/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/2b9fc44b-1bf7-4c22-959f-49af9cb7b52f/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/aebbe8f8-c74f-427a-8776-6c1c68d55382/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/cae035b0-6ed1-4dad-a849-1880cc52a04f/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/f225d1d1-0695-47ed-bbe7-3c82eaa005f5/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/35b266b8-67b1-43cf-b909-08213ee4b6bd/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/240ea544-898e-47bb-8a4c-6356c6167892/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/dd5b91df-fc1e-4fae-8b0d-c5a01c91f067/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/4956a148-3b86-4505-9f74-e02db5df1749/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/93545f1e-f60b-47f2-82e8-1c9f209e13d5/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/a7810000-3faa-438b-9671-46348b02f16d/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/652360dc-ef8c-41af-aff9-8b1260d4af1a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/86ec4132-607b-48d9-932e-86bdd3419fe4/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/689d1d2a-85b5-4d9c-8c6d-4ba314b44e38/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/19b37b86-9520-49de-b5ba-7963b4f1f73d/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/96372aa4-7d5e-4ce3-a957-ab91e74263ad/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "крис коламбус"
+            ],
+            "genre": [
+                "комедия",
+                "семейный"
+            ],
+            "decade": [
+                "1990е"
+            ],
+            "country": [
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Титаник (1997)",
+        "difficulty": 1,
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/76d7fe3e-19ec-4b96-8135-47c613325e14/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1599028/217a6d86-6661-4d3a-9262-3ecd010476e8/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/ac53ec0b-65b2-4521-9337-637f08cd8165/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/6edfde43-6db8-4712-b467-d63592468c4b/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/977679c0-ed98-48f0-a6e9-add7741144e4/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1599028/75ea3f5a-3168-4512-a7d2-b95c492ee0f7/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/57caa9a6-3b5e-4552-81a4-60827a85cd29/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/332e006b-df56-4d03-bd4e-ba33ac176f48/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/a6618f6d-5c14-46c1-980e-bf35e3d72704/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/7512171c-db20-4744-98ac-93212d0cc73a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/5dbe6b2e-29bc-42e0-a7fd-1407367f00b9/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/72cb49bf-f6c4-4bca-bb84-193667f66a0f/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/6e061a87-77b1-4083-a817-58d158d099ec/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/ec8e2ff5-b3ff-48d9-bf0b-bae8f4365b3f/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1898899/245ee38b-9713-4187-8a5b-9f7e846a6604/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/77bc15a1-4e74-4c90-9af1-7c1c2c469d03/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/95a80836-a10f-4f1f-b3f9-3ab8618dd791/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/f7ff2a28-4bcb-4597-a4f9-5f588abc6192/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/554aff71-339c-437e-a83d-a83725a45652/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/76a04fc4-686c-4dfe-9b74-6b9857fdb9cf/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "джеймс кэмерон"
+            ],
+            "genre": [
+                "драма",
+                "мелодрама",
+                "триллер"
+            ],
+            "decade": [
+                "1990е"
+            ],
+            "country": [
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Властелин колец: Братство кольца (2001)",
+        "difficulty": 1,
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/876a7cb1-18a6-4c03-8cf4-d3e04005aec2/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/16df20f3-4aa1-46e0-8557-1922b2f5285c/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/ae39d169-cdd7-4fe1-92ba-1df1bb8d497f/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/7fa46bb3-e249-4fb3-a786-847de85a523b/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/46f1e285-b2e9-4eae-a00e-512249d89c95/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/beaf7391-340f-4a4f-8795-281baadc3199/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/22c7e70c-4f05-4334-916c-ae75629a924e/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/425b732d-ed93-4b39-a12b-48d18c601550/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/753b7b07-871a-47ef-98d9-717ce73bc901/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/993f5c62-8281-4ed1-9b61-46cb474ee2f9/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/3351666b-7f83-4a75-b531-00567f943e0c/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/bc5c7725-0c02-4414-bc9c-7c4af35fcfdb/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/45b663ca-fd9d-4021-a69f-485ae48a4bc9/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/e61e8716-5384-4ce7-90cb-76efffa8f284/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/49c53eb3-b423-41a1-9089-14dafd9f3f1a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/a6a9eab0-76ef-4457-a581-9aa8f5edd3c0/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/ee5a887c-1712-4c2b-b653-849d5189ea27/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/d850a103-ba6d-447f-8f8f-e8b07927dde4/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1898899/d7f3f6f2-650d-46e0-9322-6de1de09a6d9/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/ac17cb4b-d751-4a8d-aa5b-74bfb11b8dfa/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "питер джексон"
+            ],
+            "genre": [
+                "боевик",
+                "драма",
+                "приключения",
+                "фэнтези"
+            ],
+            "decade": [
+                "2000е"
+            ],
+            "country": [
+                "новая зеландия",
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Гарри Поттер и философский камень (2001)",
+        "difficulty": 1,
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/bce498e2-f2d0-4c00-ab05-b2081665eaee/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/3bcd6a1a-1e25-4b42-add8-b16402257d83/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/5c32e8f7-ac09-42db-84b9-fc64f1a44c0c/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/a871a6dd-d7da-4448-a578-007c7d7fa5f6/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/1b5a1ff2-8f8a-4ee8-97d1-c9bb9e5a895d/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/3a0d56fc-a24d-4b9c-9620-2e0b1f884227/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/b1a2701a-1cb1-440e-9d72-4ef7b52f3e21/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/9823efbf-3b8d-4705-a1cb-d68de45119dd/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/db0706e9-3405-47e0-a62d-4fcd96296dd2/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/3d91e5f8-b88d-4ec6-a3cb-d09d25c46376/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/9c7a7cd1-5887-40e8-9970-c8a51a790b4f/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/2921b2e8-1bbb-480c-9dce-7b9220ed5aff/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/eba0c98b-30ed-47aa-a62a-f1e2ece90b15/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/d43b1a82-013d-4a51-83da-b9abd7f44df9/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/0deea22e-7dcf-4411-8902-ad8965be4756/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/3e82d5e4-b685-4279-8c2b-02a3f845c62f/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/fee9e59e-6629-4df7-a0f2-f3f2496aed23/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/0ed6cece-9b03-451a-8d2f-135fce9ff43f/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/6423aeac-9b6e-4177-b000-f125ee3aa7f9/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/8696986b-8173-4251-8181-3e26ac13f98a/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "крис коламбус"
+            ],
+            "genre": [
+                "приключения",
+                "семейный",
+                "фэнтези"
+            ],
+            "decade": [
+                "2000е"
+            ],
+            "country": [
+                "великобритания",
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Пираты Карибского моря: Проклятие Черной жемчужины (2003)",
+        "difficulty": 1,
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/62126783-ab61-4380-961e-8b399dbb3450/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/48b0b105-6d0a-48a6-b14d-622d2938c3d4/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/8d613ae7-2110-4cc0-893a-cd94001303d7/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/476cad95-542d-49a2-af59-8b78bad42027/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/b73b6591-9234-4ac9-8e99-be4b2bbf992a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/5c6708e3-b06d-45ae-ba76-759a410af82b/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/2ad9a9d2-9f75-4b7b-aa93-1319bc197440/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/6416596f-6d8c-49c5-8115-02dd207b9ff5/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/391e32f0-d3ce-4e68-82e3-b569cbc08b09/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/7dc33a0b-8f7e-4aa3-b7e6-d0eec1c3ff88/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/ea640602-e7b4-48a3-bb7d-61159b51e3a1/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1898899/7d87b4cd-c733-4272-a704-32a0a38d4b91/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/ff9472a6-d0ec-4bf5-be42-862c7e25ec2a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/e5d2b2e3-11ed-4b5d-b5c2-e55560e2d828/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/0040629e-d682-4dd9-ab8f-6e971ffaee60/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/a240a335-219d-4c46-826d-5a986cfe0c3a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/d814f12a-8ed1-4050-a8c9-e5c64c475e5a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/abace1c5-0733-46e9-9c06-e1f4a8890d84/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/1cc49949-4dae-46a7-abef-81757b563ab9/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/b708c84f-b527-4ccf-9b9f-916ff23585ba/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "гор вербински"
+            ],
+            "genre": [
+                "боевик",
+                "приключения",
+                "фэнтези"
+            ],
+            "decade": [
+                "2000е"
+            ],
+            "country": [
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "1+1 (2011)",
+        "difficulty": 1,
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/b42b2e81-e6c9-41e4-b3ef-e5e2ba9c2d8d/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/f1654d29-02ed-45f4-bc1e-259363957faa/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/b865949e-a3eb-495b-8738-9775399cd030/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/1488881f-a192-4436-b8fb-e3b92a594e8a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/94054f5d-68cc-45d3-bbe9-d4ceaafb8d02/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/03781bef-fe0e-4505-9b3c-7f42da20927a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/dab60915-49c2-436b-9539-2337a172c45e/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/773a6688-0d8d-49a2-8704-e4eb6e4ddc09/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/22973312-473e-4964-8bc4-c86056272788/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/ce12b5b1-0cf8-4902-84e8-7ce56f509380/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/b1c9b4ed-ab4e-45f8-a97e-5f01689c2a97/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/9813a5b3-c014-4376-9ef6-0c27c1ad7bc8/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/4b9b8e82-7e7a-42ac-9836-a40436e6421a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/7d0bdd61-0f11-44cc-ad6d-7b32ccdfab35/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1898899/9d9f5bca-4498-49e8-8ab5-801f94c9d8b1/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/f8233b61-7812-452f-800a-e170e4acc12e/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/9d373a33-64dc-4026-8e53-648bdba4dd11/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/d231606a-78b6-430d-89c0-b98ee37d40ac/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/19a606c6-a0ce-4c37-aad8-420ee9a740c8/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/019766fb-27fc-4507-807a-87d3a3ffb87a/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "оливье накаш",
+                "эрик толедано"
+            ],
+            "genre": [
+                "драма",
+                "комедия"
+            ],
+            "decade": [
+                "2010е"
+            ],
+            "country": [
+                "франция"
+            ]
+        }
+    },
+    {
+        "title": "Остров проклятых (2009)",
+        "difficulty": 1,
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/90ac7149-087c-41b9-a21f-6a71f59154ef/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/68dbf56d-356c-4077-866f-0e608e87e23a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/b3f634b5-414e-420e-9e4d-90ecf00b199f/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/cb34daa6-4e35-43dc-be27-e3b39d028981/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/93be91f8-2252-452f-b4e9-9c00e2cb0f50/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/c9d6dead-cbac-472a-a757-b96c36b94f49/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/3b4ceb0f-3981-457c-84b5-6c90ba781e46/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/801552b0-179f-478a-9b8c-9189d93d3d2a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/66b557ad-79e3-429f-8ea6-c53b077a3b92/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/1766cf13-62b4-49f4-bd43-1845fb2f941d/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/02cc2f04-6490-4833-9e9b-ad8de59ee0f0/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/8481efff-4c55-4e46-8031-33f893020d1b/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/617f0e2e-932c-4fc1-8ae5-05ee5a516fb8/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/3673ddcd-187e-431c-b3ec-f18bc6bc5635/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/111e49ff-4255-44d0-9996-a825caefb2e1/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/e55c2307-d2f3-41a3-88af-f5d1eed75499/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/e213220e-6df1-4857-a463-57ea2de70bee/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/203c39be-72fb-4069-b890-373027c75baf/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/6c435597-22e2-4bd0-9688-63e1a187ba2a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/48e679c8-7b44-4f2e-86be-5242c0036ada/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "мартин скорсезе"
+            ],
+            "genre": [
+                "детектив",
+                "драма",
+                "триллер"
+            ],
+            "decade": [
+                "2000е"
+            ],
+            "country": [
+                "канада",
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Джентльмены (2019)",
+        "difficulty": 1,
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/a03cad41-5338-4e97-997a-619f130f50d7/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/55c21dd3-036c-451e-b350-41f89cb9045b/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/d5cc31da-ec0c-4e4f-9282-614da6a5dbf2/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/bf89f1c6-ee08-40ec-a8d8-5dead13790d9/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/7cff709c-f933-4761-b1ab-b861b25c47c7/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/644865c1-44ef-47b3-8e00-1e5c2ffaf104/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/cc8753d5-2cb7-4b6c-a376-804b45171402/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/5ccc71df-6840-47da-b24c-05b74dd2d94e/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/1e0ad1bd-a510-48cc-afe8-bd1b05e74bab/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/550f2c0e-9d26-42c3-a7df-d5d5f2eedd85/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/e9b96afc-d2e3-4358-8a46-76ee8eec3a4a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/9b095a6b-7c28-4324-8349-23a54b74a6fd/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "гай ричи"
+            ],
+            "genre": [
+                "боевик",
+                "комедия",
+                "криминал"
+            ],
+            "decade": [
+                "2010е"
+            ],
+            "country": [
+                "великобритания",
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Достать ножи (2019)",
+        "difficulty": 1,
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/a8a733b8-4b2c-4618-ae91-d4c057398154/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/67383eef-2ada-4ecc-9900-36b2aabb7e2b/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/e7d2b9bd-ae1e-4a25-8d77-b5f9391fc016/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/27d29d28-5bc3-481c-8795-3bab236729c8/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/efad4b71-552d-4906-9a91-703f5029179b/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/118c356b-466f-4266-8009-58b9265c331e/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/f5e6b152-709c-43fc-aff3-69a5ebae7565/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/b8f3248c-6e23-4faf-ab2b-522b1502745d/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/d4812b7b-fbe9-451f-b362-10c78309dbe5/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/39be2ea4-3449-49fe-a066-175d6d10cd92/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/f2d57cff-de7f-4e80-812e-174f753575ac/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/c98ab78c-8893-496d-967c-a499130e87ce/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/6aae76a8-5c55-4db9-b519-eb223b21f418/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/c569e07e-0fca-4fe7-bfc9-e0130dcf5cb2/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/a132de70-8842-48a8-9554-c8bf144363c0/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/e27bbeec-3571-4356-8a2e-63b526e123e3/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/7340bea5-7627-4166-ab95-b486e32b0a09/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/730e851e-be67-4420-86c6-8262586db446/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/2be9e646-e2aa-4072-9b6b-149d419fd150/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/c5357c78-55e8-49df-beb4-02c1e17178fb/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "райан джонсон"
+            ],
+            "genre": [
+                "детектив",
+                "драма",
+                "комедия",
+                "криминал"
+            ],
+            "decade": [
+                "2010е"
+            ],
+            "country": [
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Паразиты (2019)",
+        "difficulty": 1,
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/65fbe007-1a59-4588-82c0-b1ae2efb5ac9/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/8fb83d9d-9d0a-4656-aa3f-6d8658eeaf5d/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/08c56931-fdd3-48d0-8e91-8d6e950a12d9/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/485a60e2-a4dd-462c-ade7-3a48b296af9d/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/93b7f080-ae85-4f7b-b353-acc45cd4a9de/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/921e8f76-ef22-490a-a504-cf7f7e60c314/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/6bbf712f-799d-4519-964b-67dee4dc1d0f/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/ff0e9d4e-e4d2-4647-92a8-1e41d5db1548/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/e6ab0261-6937-4b06-9fdd-a4275a598c62/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/6a72265d-5a22-4efd-9954-e231bf350cec/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/a5951025-996c-4fc1-a19a-7504c41a5475/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/7c70b9e5-dc4a-4328-93b2-050fc842b587/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/1e6b99ab-b0ff-4f5f-a6d5-8b925850a8e1/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/8397b76c-5432-424e-9d46-3d024efcebb3/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/58f8bae0-c149-47df-9b8f-8c7d970485b4/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/bdda55b8-8f29-48d0-bbd7-b26d11a61fda/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/74f18469-f5be-4cca-b894-6725fee981f3/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/2861efab-0188-4f3b-862b-95455c00c271/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/4d6c62fe-fd0d-4309-9b9b-987505bc7385/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/1110b832-c5e9-4640-8c26-8d068bbf3701/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "пон джун-хо"
+            ],
+            "genre": [
+                "драма",
+                "комедия",
+                "триллер"
+            ],
+            "decade": [
+                "2010е"
+            ],
+            "country": [
+                "корея южная"
+            ]
+        }
+    },
+    {
+        "title": "Джокер (2019)",
+        "difficulty": 1,
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/73f0d269-7414-4e57-a46e-0f16f8fe0d94/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/3af31d02-bbe0-44ee-a137-15b2fc62128e/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/647aaefa-583a-429b-8b58-cbdf8f630b5f/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/d704a708-2e88-4143-8ae9-f7cbe871cb29/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/842856a5-db4f-4599-b82d-2ccf1a9e2263/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/25a9536f-93b1-4f92-a9d9-1637529f4eb4/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/5651c581-0046-4600-90a2-7c7bef8dff7d/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/f24ad5ad-dd89-4546-bc3f-2ba33aaf3df4/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/6911d728-1e8a-4fdd-af9b-3600830b78f1/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/c193fdd2-bd2c-4b8b-a3a5-e5b15d562707/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/c7ae830b-c622-4828-b860-d2e7a139ee30/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/d9c0409b-53fd-4613-bf90-4c9f523a6770/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/e5d68eac-6382-47a9-a548-d678a2115a4b/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/ae3a59cd-e05a-4561-a3bd-5f6ad4e790d3/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/e0cea528-1ba2-4d70-8941-fb9fe9cf5171/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/dbe954f5-4748-4890-b855-4f497f4076ee/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/37edc5c8-8e12-45fa-b0b9-f7e6b0040355/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/efd49a30-2eb3-4fe1-9b45-25a5e669aec0/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/61bfe826-5526-4a41-ac88-1a2a7adeed21/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/dcdb9a5b-d541-4bb9-ab82-d556fe6c16c4/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "тодд филлипс"
+            ],
+            "genre": [
+                "драма",
+                "криминал",
+                "триллер"
+            ],
+            "decade": [
+                "2010е"
+            ],
+            "country": [
+                "австралия",
+                "канада",
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Большой куш (2000)",
+        "difficulty": 1,
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/50cc6b50-67ae-496b-9801-150b00bcae64/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/a2d4b51e-ad58-43e6-a083-bf47e65fe585/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/f52cc6a4-3a35-4e6a-8e22-234d245d4536/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1599028/b9c300dd-c757-479d-b273-afe2648196e3/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/c80e82c2-db86-4892-a45f-d229979f9469/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/eea97aec-ea59-48a4-b983-45dd6dd51b48/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/f6624808-e924-4b10-83a1-9fe2acced38f/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/4b0d315d-862b-4afc-a62c-a7c58bc3a0ec/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/733e3977-4997-40ec-b85a-5f02b4ec6426/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/fe9a048b-0ea0-49e1-b99e-0e8165b69e28/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/b6575c05-c568-492a-b796-e77ad62afdfd/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/0916aee0-83cd-4d43-91eb-1666fa9b7315/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/45c40bb6-8700-42aa-bf53-56d2853996e4/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/6510e9c2-d906-42ac-9874-c29879072d6d/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/25b5c395-2ce9-4a5f-8f1b-734be5d3560f/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/d17057ac-4947-43ef-a898-01e7abe82841/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/10aa87ae-2cc8-4c92-bffe-470b24a0d889/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/4d12bd48-2b57-438a-89b9-d3a387b29885/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/136bdb1d-6305-4dee-94cf-f2c2465c9b04/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1599028/64447aab-6e4d-4fc5-b39e-ca7dffe23293/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "гай ричи"
+            ],
+            "genre": [
+                "боевик",
+                "комедия",
+                "криминал"
+            ],
+            "decade": [
+                "2000е"
+            ],
+            "country": [
+                "великобритания",
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Карты, деньги, два ствола (1998)",
+        "difficulty": 1,
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/1d16b106-ce86-4919-98b5-baccae8139dc/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/ff8cf5e2-023d-4ef8-ba68-68e57f4f4eab/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/deb3bea6-be50-406d-89c6-2ed8e6a0e7da/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/ba276c66-26b3-4f66-b291-dc2097644873/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/c6b430f8-8dea-49ea-a4a0-f14903eeb7ef/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/8f791065-707b-47e3-b082-967db87bba8c/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1599028/b9702243-412b-4a96-8328-f7a247124f7c/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1599028/b808ecb9-7d8f-4ddd-9d14-2cf03c67e253/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/43608651-24de-41fb-afe9-280332cb63aa/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/34539fde-1a4f-4fa5-9989-dc17f9676dfd/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/d30401e7-e342-44aa-8b1f-6efb1387765b/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/92aab230-c0c1-436f-a4ba-1c12460a530a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/088e8a81-7dc0-4c8c-8b01-c22de030d6b4/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/a87759d5-b82b-4e0b-aea6-fc45308f4f97/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/718b4190-7a2e-4c49-a36b-f7ea82f5f1aa/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/ce905852-6b7f-4ae1-89b7-c956d65e421d/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/fa3b0913-7066-4a85-ba2d-9067fcda5c04/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/59182894-b3e0-4712-9b75-7804f842ede9/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/7562c7d8-6ca4-4341-80c4-fa3d37ea28ae/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1599028/d5296387-fc36-4ba7-9e32-52555c774bc7/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "гай ричи"
+            ],
+            "genre": [
+                "боевик",
+                "комедия",
+                "криминал"
+            ],
+            "decade": [
+                "1990е"
+            ],
+            "country": [
+                "великобритания",
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Терминатор 2: Судный день (1991)",
+        "difficulty": 1,
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/4303601/e5f49cb1-2d3b-4152-9752-67eb6e85bd0c/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/4486454/9a22d118-5ef6-46f6-98ab-6752e646ffcd/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1898899/a1deff7f-748d-4632-9a78-65d95061fbd5/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/4303601/6c016c5e-55cb-496f-a565-6cea243a13d5/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/4303601/f463ebeb-695d-4f28-997d-86b954439244/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/4303601/26b7bbc1-c2ac-4b71-960f-2270ea010644/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/4303601/db21ea33-10b1-4d6b-bbda-570819519465/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/4303601/4e151ced-2337-4c4e-93a3-f57058e2f984/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/4303601/7c1f0b1e-7fc0-4714-86f7-60e3a79bf957/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/4303601/aba60cff-4af8-4646-9317-1e643f732fd8/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/4303601/fefad672-d351-43f5-bb46-ef33718074cb/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1898899/bb356655-853c-4d40-b2c6-7f42df856904/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/4303601/623ba1cb-d08e-44b1-a901-68aaadc4e253/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/4303601/cfa5829e-89dc-438f-a489-15fa5466e944/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/a9d17c17-4807-449e-835f-a1e305f6feb0/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/4303601/c138732e-e332-4e30-9d9b-06eba492b3e9/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/4303601/5acd127e-dcd7-4397-8271-c84e041904f7/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/83248429-6e86-4bab-bea3-59850df4022a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/4303601/a9fff835-0ecb-423a-a6ca-fbb4b46e9150/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/4303601/583f7384-27e0-46b0-888a-620811cc32de/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "джеймс кэмерон"
+            ],
+            "genre": [
+                "боевик",
+                "триллер",
+                "фантастика"
+            ],
+            "decade": [
+                "1990е"
+            ],
+            "country": [
+                "сша",
+                "франция"
+            ]
+        }
+    },
+    {
+        "title": "Назад в будущее (1985)",
+        "difficulty": 1,
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/55d4dbdc-a560-4f67-b3ab-0062d2dafa22/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/22da022a-78da-4b31-96c0-aa7ef3c63637/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/09ea933d-ae5a-4e60-96c8-d1bdbf04c51b/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/3db57199-3b6d-4855-9f12-e60ef4f60eba/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/3f64ebf1-31ae-4a2d-b918-c7779fef196f/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/d9eddea9-c35d-4206-8ac1-2cd49c9320ed/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/3f33c198-0c2e-4367-b481-af80e17906a1/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/cc84a747-d3f1-4e99-b7dd-c6ccab2b6681/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/70901cde-8233-42b2-b60a-3c0cdb4bcee8/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/63f8544e-324e-4076-a372-ebb70cd50e17/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/d7a81729-cbe9-44e0-bd4b-e12b94d75879/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/52940e7a-f22d-468b-a19c-034a9a320d01/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/e9114b9a-9eb9-4089-b86d-e80e8f1b005f/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/e9ef2f11-eecd-43cf-afaf-ca634eb3104c/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/7abeed1b-a343-45be-8999-6203b497fb57/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/a7ed8d1b-3ec1-4b15-bb08-6677f3e9a864/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/3efc4faf-3c74-4d97-95a1-4cde25e38317/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/63c61d77-c3f5-4423-a58e-5d020a6db3a5/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/62a36326-d248-4e62-bfb4-8fedb90e3095/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/2fb65541-011a-4d0b-bbd0-02d5062bad03/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "роберт земекис"
+            ],
+            "genre": [
+                "комедия",
+                "приключения",
+                "фантастика"
+            ],
+            "decade": [
+                "1980е"
+            ],
+            "country": [
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Леон (1994)",
+        "difficulty": 1,
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/7b6f2231-ecdd-42bd-bdf5-e40372627057/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/aed83f46-8b10-4f30-abab-4fdfb1a3d732/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/83e19b4b-6ff3-4cdf-9140-77e520e220ab/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/3a1453bc-074e-4452-bd73-48c4734e5ea7/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/1131ffed-f579-440b-8713-6adbc39e7645/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/e187866e-20ef-405e-89cd-7d9bd8d1b263/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/525bd58e-38af-4954-a0b3-471ffc1a5e84/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/a124564a-4d3c-4a86-97b0-92cc0f2917a3/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/a6eb562d-1ef0-48fe-8a28-2365242c4615/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/6eba8f60-5687-475a-a99f-9e59f15cb5ff/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/f60c1821-f4b4-47e2-a080-4a233bee4e2a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/e30a8716-1a24-4a61-815a-763d4edefde9/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/542ec77b-c6a4-4f44-8596-50b38fb22ffd/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/969146c5-8c69-44a6-b3ae-a46e5b9b0e4a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/719037d2-bb2e-422c-9b0a-1d4221e62b54/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/29e5aec0-330e-4eb9-8ca1-cc0e48ff5a3a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/ccc064ef-786d-45e6-9c52-3cc28702611b/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/39c69cc0-df6f-4ec6-918d-d8d7401e4a30/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/c15912ec-77e9-42b4-a2cb-39597878e1b2/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/fe36d88c-2e09-4cef-be78-e5e794cd0237/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "люк бессон"
+            ],
+            "genre": [
+                "боевик",
+                "драма",
+                "криминал",
+                "триллер"
+            ],
+            "decade": [
+                "1990е"
+            ],
+            "country": [
+                "сша",
+                "франция"
+            ]
+        }
+    },
+    {
+        "title": "Пятый элемент (1997)",
+        "difficulty": 1,
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/4964c57b-4235-47a5-be23-d18fb5b4fe27/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/d5c2252c-636d-49bf-a7c6-4b8d43613dfa/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1898899/78ae31fe-8f8f-4cf6-ad2c-08d06b220f43/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/8efa4d2c-b7cc-4abc-b783-9a80c3b18961/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/de769acb-f16c-4c51-b280-b123499af58e/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/fc908162-db7d-48a3-a424-7b6fec9c2f5d/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/348dda23-94c5-4810-a5e1-f6154b3523ee/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/1070d03d-9fec-4890-9bb3-5f4351f1822b/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/e6a7986b-044a-44eb-a6f1-55cc8b1886f0/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/068f6afd-3421-4dcd-ae6e-d599ce7517ee/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/5ea3187d-a2f5-4852-9b15-35351fc94753/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/fa5da14d-4918-45d5-9939-28367f8d2779/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/c8e8de2d-cb8e-4663-a13d-84c748fab561/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1898899/d9530b6c-91e3-4c47-96c9-ea7f335d7189/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/f2c72974-fbb3-4866-a56e-8da67e6e4076/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/b6fc6aa8-3273-42a1-9c39-6f9d1eaf8214/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/c394207c-a2e0-4b62-829d-75fe46a13ea2/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/4675a7b3-b6ea-49ad-8543-feae608d2087/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/e7c6f919-c094-43f0-9dfe-2b1307218bee/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/50e33733-a03b-4a72-b838-6a48cda76bb9/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "люк бессон"
+            ],
+            "genre": [
+                "боевик",
+                "комедия",
+                "мелодрама",
+                "фантастика"
+            ],
+            "decade": [
+                "1990е"
+            ],
+            "country": [
+                "великобритания",
+                "франция"
+            ]
+        }
+    },
+    {
+        "title": "Шоу Трумана (1998)",
+        "difficulty": 1,
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/40fd6192-7dca-4f20-8ffb-72d4f725fe6a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/b6b3de62-e77a-4e1e-8f9c-675a7523d7d4/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/72b76444-5fe1-402c-8539-7269614f0025/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/d21831c4-00db-4de5-9ae1-4fa59b5d92c1/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/22eff867-279c-4bbd-af87-8870ef84805a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/4c7084ca-e407-4837-8037-cfdd8d836601/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/6c2151b8-ab4b-42b9-b2a2-ed8f742862a4/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/58700c08-7e8f-4798-bbda-8e98c667d054/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/c1965c75-d5f7-4c7f-87b9-7e1b00f762da/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/161041d9-53d7-46b9-b08a-0db18f5ac371/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/ec8978f5-ded4-4e9a-88fa-2720a0c54aed/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/2c182b68-cba1-44c0-b3cf-2581312b07a5/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/97ba8617-ca3c-46da-8811-fe88dc04e0cf/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/d2ab8c2b-0b27-48c4-85ec-553e910ddd29/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/92fbe677-850d-4256-b782-b6160e57e0b0/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/c2a6bcd9-862a-4a17-b1f5-f1bd432f69dd/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/3a35af00-e941-4f0f-9c26-953230c2c756/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/29a6e69e-c675-426b-b2e1-1ccbc6b5a2be/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/f5fcda39-de84-46b8-8058-adb9bb6d11c4/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/7966003c-5cf6-4805-83c8-3a64ee23b45f/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "питер уир"
+            ],
+            "genre": [
+                "драма",
+                "комедия"
+            ],
+            "decade": [
+                "1990е"
+            ],
+            "country": [
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Престиж (2006)",
+        "difficulty": 1,
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/9c004620-21ec-4e9a-8b13-0a905ec6af2f/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/3a2f5382-1e18-41e0-a702-a552beb1c7df/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1898899/0cdfd8c9-e8cd-4cff-aa73-6fb84a037077/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/1e0125c3-5674-47d3-9afa-84169e1bcebb/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1599028/c2049d9b-0c65-47d6-81d6-583bca9759d8/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/77275f48-37eb-41c5-95cc-53f307a70caf/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/8ced0805-2c9f-4567-a469-9bd7a73e4c0b/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/671913f1-3a38-48d8-ac18-bce1bca1eb83/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/189ccc26-3372-47f6-af0e-c82938f2d8cb/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/d05c7693-634d-4ee5-bcc9-74bfe0f305d1/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/5dfc67a7-12c9-480a-994c-0734db16a076/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/dc32ba82-c46e-4bc4-a8ec-ca9471b9ea8e/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/57fc38ef-5c5d-4d0d-a064-6cca7af54f88/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/fc2b1a80-892e-498f-9f9b-965e5e0b84bf/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/99631659-2f98-4b59-9984-164f1dc30ef6/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/31d455b5-7236-4429-81ff-72ce374ff3ef/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/f20a0f10-a8bc-401c-855d-429e8741c7a0/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/15cbbd15-8e94-45d7-8075-d2460c1d850c/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/3b5945dd-d753-4abb-9eb0-38c70205adb9/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/c8765c1e-20eb-45f1-b034-2112b9a92215/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "кристофер нолан"
+            ],
+            "genre": [
+                "детектив",
+                "драма",
+                "триллер",
+                "фантастика"
+            ],
+            "decade": [
+                "2000е"
+            ],
+            "country": [
+                "великобритания",
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Волк с Уолл-стрит (2013)",
+        "difficulty": 1,
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/71267dac-11f3-47bc-8c96-c53c39dc159a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/26625cb3-ecdd-4f1f-bb73-12ee655a611d/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/e1c6aee8-45e4-4b7f-a198-4edd6de4481f/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/ca76f9ad-59b4-4641-b9c2-48c94178c466/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/28b5f258-2dc9-4d40-a12e-8864f8c25748/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/512f737e-bb2b-4df0-b889-282d5bfee6bc/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/10eac0da-f712-4ced-9293-2c0aba32ad8d/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/a51c709a-1884-405a-a091-ba8ac5a1906b/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/eb4c267a-1c08-4020-bdab-b4ae4e1dcb0d/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/79b428e7-ff94-47c0-a0ee-95d06009f12b/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/87366ab9-2a1e-4a89-aee0-07854df6fcd3/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/6bb376d3-079c-464d-9aa7-1d0ac8d59103/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/3ce37585-3d9d-4f8c-b643-c9644e66c6fd/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/3e5e2809-a668-4ed8-be34-4c22740c7150/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/6d697ec8-2c32-4818-99b7-5e96f7acd9ef/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/d434be32-23c4-4c04-9aab-ac196ae1b3ac/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/a6b3e972-3544-465e-8b6f-caadc8d33b64/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/3933593c-bc3b-4c98-9e92-df2c1612edf7/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/40ada6c5-abbc-4cef-84af-83dcc10b7ba5/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/a0967a72-51f2-4933-b4e8-666741496043/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "мартин скорсезе"
+            ],
+            "genre": [
+                "биография",
+                "драма",
+                "комедия",
+                "криминал"
+            ],
+            "decade": [
+                "2010е"
+            ],
+            "country": [
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Гладиатор (2000)",
+        "difficulty": 1,
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/d7d031f0-daaf-44b5-bc16-2bd2044ae762/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/64514356-9be3-4eaa-bd49-bb01f054ea4e/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/af85e1f0-163d-4a27-8e68-17356196af24/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/4241763a-ec2f-42b1-a20d-4f1702a54c60/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/ce5bfb9f-dcfc-412d-a270-27c9606aec36/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/91c282fa-00d5-405d-9266-4eb33523f4e8/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/b132f738-a5cb-439c-b537-895b8a527dcc/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/f2a75226-a79f-4942-8530-032a813fbe63/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/6355dc4b-cc65-4809-a10b-369b25e2623a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/db868ce2-e5e2-435b-96e7-bc85a7ab3ef2/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/90601843-530a-452d-b549-89d255c8ce68/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/6b5e6b50-b405-47cb-b14e-c4830af378e6/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/e3de599e-2576-499d-9f2e-1c6b1e9a8ac6/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/2bd2cef5-d676-4dfb-b8d7-ebc3920c2e80/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/181d7181-03c4-4885-82ea-d1a8350a5f99/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/95d9ea71-25c6-47ac-acd3-e013a55a3211/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/2baf28b9-1888-4910-a7cc-4b115a23d4e6/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/4f513eed-2747-4971-ae19-eeb690b3dce8/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/5173c2b4-4abd-4e27-b16c-1eb40d074698/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/f4915684-b462-456b-962f-54d53fb73f79/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "ридли скотт"
+            ],
+            "genre": [
+                "боевик",
+                "драма",
+                "история"
+            ],
+            "decade": [
+                "2000е"
+            ],
+            "country": [
+                "великобритания",
+                "мальта",
+                "марокко",
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Отступники (2006)",
+        "difficulty": 1,
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/62af17fd-5e14-4275-8c87-451aac42b78b/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/f57932f2-d85c-4341-80d4-e770a8c52390/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/739c9b3c-4abb-4be6-b0e6-4e097145abe3/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/91944b2e-9d7f-42c2-900d-187baf51dc63/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/aa0c8978-a64f-43cf-bbb9-c9e6237a1423/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/3944390f-6f15-4ce4-bdb7-f6c922097650/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/dc4cc33d-c320-4c42-8bcc-dc4a8f99f908/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/f0ae83c6-b5f3-480b-94cd-3321a88760e6/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/c7aa798e-5930-40f1-95f2-f05f64955546/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/a3e9ccb6-6276-4cd0-9137-a35019b9f01e/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/7449c34b-fe4b-43ba-ba83-c8f2b94b5f88/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/73c73488-0b8c-41d8-95c2-6c39c4defecf/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/0ac582d8-791b-41c0-bbd9-054bca6de444/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/76a34a75-3186-4a98-81f0-5d9f13029af2/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/4345230e-3e3c-420f-b88b-d76c366bf120/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/5f035292-246f-45ad-a435-0cfb3b11148d/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/208457c6-e655-4378-881d-64219ac2ffb1/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/4c3255d7-8366-4495-b460-82de9c3c74a6/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/fb13e057-39d0-40cb-94c4-f07eec548105/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/457a525a-c9ca-49ff-a123-5ee3a9cbe3e5/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "мартин скорсезе"
+            ],
+            "genre": [
+                "драма",
+                "криминал",
+                "триллер"
+            ],
+            "decade": [
+                "2000е"
+            ],
+            "country": [
+                "гонконг",
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Сияние (1980)",
+        "difficulty": 2,
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/04fc6d17-1410-4db5-a77d-2c05cc8a9cd5/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/6bf67501-edcb-490d-a2b2-ca20a339c36c/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/c85b32ec-a8b2-4748-a338-8ed0c8acb8db/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/74994b9f-0acb-4a47-b490-7c8dfd1a8f71/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/3d1e6cf7-2084-4670-b8e1-be8b04198bfa/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/f35108f7-7a73-4648-ab56-41f2b16765f8/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/0392382f-0d3c-4657-a833-c1bbfd360ade/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/f06b5cb4-5209-4d93-a416-78521018ee51/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1898899/fd13d4cb-54a8-4dc7-8ccf-fad0dc8cf263/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/07a9c9b3-8505-4807-b57f-32c12dee2716/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/6bdd63d0-6104-49fe-8836-8ba5d0976859/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/fdf51b77-28b3-4ee0-a8ee-a73cfef9cdca/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/18168144-7d93-40ba-83e6-a98d1487de47/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/d8229469-b603-4e79-bbe4-abd69eccb6fc/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/85f3095d-73ea-4feb-94a3-7312ea2a4243/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/eaddbae3-e379-424b-8d6b-cc6b28d121e4/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/7d83ab4a-768f-4f1b-a401-712a0138c0d2/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/19b31d8e-c0ce-4fcd-9a0d-82d65a4fdc3e/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/5673391a-ba13-4ed1-b092-3a206e83625e/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/ae164823-dcae-4997-8cfe-70051d1e1f05/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "стэнли кубрик"
+            ],
+            "genre": [
+                "детектив",
+                "драма",
+                "триллер",
+                "ужасы"
+            ],
+            "decade": [
+                "1980е"
+            ],
+            "country": [
+                "великобритания",
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Молчание ягнят (1990)",
+        "difficulty": 1,
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/19343ae6-f4f3-402b-9978-456aeec24a3f/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/6c3d8a10-ade2-4367-a23f-f0923ef6a199/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/47dad0de-79ad-4b73-a922-f407b5735b18/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/28a7e03a-0deb-4ed3-b1cf-de47fb7d414c/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/188e7e30-decd-4dff-afa0-e5e4c1302fa5/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/511b54f5-9360-4225-8f7e-769bb9ab5386/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/d8793b96-d714-43dd-8789-b84802166ffa/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/c9ac5556-2412-4c0f-b0bf-5963fef4ca9f/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/69ca8353-4d7b-4178-a831-ad35f606768f/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/a5c131a3-6909-4d25-8131-0514092028d8/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/bf5c075e-c9b8-4270-8011-165f744241ac/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/e3482f5e-3e38-487e-98cd-581764860ae9/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/b8c1fb88-cd9c-4231-a3ef-38c80db32d3f/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/7a791493-e1f8-43a8-b7a1-8ebf0d3d190c/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/4f471872-cfda-409e-a402-a1110b4daecb/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/44effc25-99c1-429b-a895-f3a50b0d085c/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/c337dd68-5157-4417-89d2-2f82f23073ea/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/7d8ee51a-b3b3-4157-b7dc-3e571646fb2c/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/47dc9fd0-c085-4a87-9607-86fe0784df5f/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/8298ad28-3da9-4302-9b92-87d8e36aa803/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "джонатан демме"
+            ],
+            "genre": [
+                "детектив",
+                "драма",
+                "криминал",
+                "триллер",
+                "ужасы"
+            ],
+            "decade": [
+                "1990е"
+            ],
+            "country": [
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Семь (1995)",
+        "difficulty": 1,
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/c6d32873-d56c-428c-b862-842e447661c2/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/82b0275a-214f-4d00-b569-312ee4f54ff1/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/122cf329-5727-47f2-950d-2483bab3270e/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/bd7b0264-67e4-4826-ac87-1e2fc7af9499/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/0cd443ef-56d9-460d-bd6a-500eddc56ae2/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/11b07bdf-1eb0-488b-8f6a-3bfbe3e9db79/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/97c29019-b9f8-4093-a4ca-5f57a3cc0fca/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/777932eb-7d6d-4a75-8500-ea47748a318a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/e3e63dd1-ee28-4768-9419-ede642bf3933/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/44e85ebe-e853-4c75-96bf-953281338b3a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/9811ee28-4ad1-4535-a44d-76f76f59b79a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/799d169e-afcd-4629-bae3-b44191ce8c00/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/e5098357-e6a1-4204-bb58-561dccd65556/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/4cc990d4-42e7-4861-ab03-b23769e4eb5a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/4eb8e0bd-be33-4829-9ea6-d875df6acf41/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/94a0c3f0-9c8a-4898-b687-c0ddda999f10/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/4c02dd6e-c6a3-4a69-b8ac-8b3f94eb7052/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/6530e595-cad3-481b-aacc-2f1abe60d17b/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/91cde604-77e9-4255-be04-e96c2ee6d511/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/688cb665-0221-4a53-a111-892646763114/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "дэвид финчер"
+            ],
+            "genre": [
+                "детектив",
+                "драма",
+                "криминал",
+                "триллер"
+            ],
+            "decade": [
+                "1990е"
+            ],
+            "country": [
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Драйв (2011)",
+        "difficulty": 1,
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/38c1b96d-43da-4c24-9ce9-b3d9eca5d814/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/fa0b1dd5-2cd0-42b0-905d-962e09150818/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/990504d0-09fc-40a4-a348-7168eade7ccc/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/cd59e00f-7f90-4f31-8e56-1633fd9511fb/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/e4d6e2d1-a0b5-4cbf-9ebb-cfe7779443b1/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/373da9d5-4d02-4f8f-ba59-557669b6b5c9/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/228d1640-a04f-4f32-a4f0-504e063925e3/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/e5ad9473-c799-485b-b90c-c668d1ea8f6c/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/9e17acba-d077-4969-8a40-d965c165b64a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/80bb34c1-22b4-4479-9032-620c50f6dd77/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/b9f19ab4-7fe5-40cd-bd52-787ef6983a6e/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/4a6df523-e877-4683-92a1-8580ddf6b522/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/cdd93d9d-392f-40ae-9d01-c8ec187f4eb4/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/c04f8b2d-a229-4328-b73a-8cd5e7442635/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/08b06a39-5166-444f-9d87-e564dfe610f8/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/cc62f685-7729-4c1c-93ef-f640e4fb521c/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/1e6cd31b-8e49-46f6-929f-f5068fc2118c/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/1988c3a2-b44f-40b9-a7ef-58ca70a89fbf/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/6eda2a2b-6df1-4449-9820-b0d6670b5b20/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/f76acf91-1f98-4ce0-b3c2-37da82bff2b2/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "николас виндинг рефн"
+            ],
+            "genre": [
+                "драма",
+                "криминал",
+                "триллер"
+            ],
+            "decade": [
+                "2010е"
+            ],
+            "country": [
+                "сша"
+            ]
+        }
+    },
+{
+        "title": "Свадьба Мюриэл (1994)",
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/62660664-acae-4434-8ba6-51207747e7f3/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/a945d138-9f4f-4de0-b666-3de490ed5ae5/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/c5f66a7c-fb9a-4e87-ba52-99806d9370af/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/8a14f466-ee39-4d02-8dbe-8a7856d9c8cd/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/56294102-1e23-4a76-b11f-b9619ec05f3a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/255b939c-f3a3-4764-8b5e-e1e0ff194b29/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/c12f6fec-6c50-42b4-8a8f-617982cc60d7/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1599028/0c01f365-d036-476a-987b-67cc65b42d00/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/ebde50fb-17ec-44ef-bb4b-289acb49fd83/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/0d95d60c-93d2-477a-abb9-e0caa8b353bf/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/54fe2d55-4d90-4cb1-a9b8-c74dba2088d9/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/e5676ed4-8a17-4160-9831-cbd62c7bbaac/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/45fbba4f-09a9-4162-b2a6-3d3b7e622c4e/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/fa8cd722-3c12-454f-80b3-6156feca3140/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/8d5ca71e-bbec-42fc-aeb3-ad375d5323f6/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/23e3db2f-ea59-4f83-beaf-bccbf6ee356b/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/99fab35f-8c2d-4c31-b3ad-9639bdc8f202/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/35bd794a-9e40-41da-9dad-46f8bbda91a4/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/c1bec837-aa71-4bab-b431-6b8a5906f96e/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/c1bec837-aa71-4bab-b431-6b8a5906f96e/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "п.дж. хоган"
+            ],
+            "genre": [
+                "драма",
+                "комедия"
+            ],
+            "decade": [
+                "1990е"
+            ],
+            "country": [
+                "австралия",
+                "франция"
+            ]
+        }
+    },
+    {
+        "title": "Танцы без правил (1992)",
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/38a818e4-9a06-4e54-80f0-fdaaa57ac2ea/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1599028/08ce3170-1129-49fb-8f0d-a590fe4a3ee7/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/9e9675e8-1ad1-4674-bc47-e120b5d5e3bd/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/85c1833a-55d9-47a7-aa30-22133990d4ff/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/e7a087e5-127d-48cb-be83-0d92a1a01e9c/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1898899/c2b08c5f-2d8e-434c-97a7-481ec7adc587/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/8d327480-f9e7-42c1-8aec-2e9d35d64492/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/c7edd16a-5025-47fe-ac6f-66b4c8b67fec/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/af7fc241-43a2-450d-836e-125a6c290606/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/5dd7f6f7-dd37-4716-ac32-333c50ad8b39/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/d7101d3a-7c06-4e79-a458-b78395620b7a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/63767fa2-68a4-44b0-9351-d938f41744ce/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/a0e03ff3-5a6b-4f31-892f-1e6428802d55/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/882902ad-01fd-489d-9e35-114bf35300fa/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/8c7e68a6-4d88-4526-8043-69cacdbae75c/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/cdb8f2ee-3603-4f15-9319-3c027e1f6b9c/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/f44297f8-5257-4d03-ba83-e61a2ce2a293/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/fdc2eada-68d0-436e-9bf1-1ae74f487c76/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/875c7604-5178-44e3-99a2-34bed30f8620/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/8da44cc0-ec73-484b-b66b-d92ce1797ef5/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "баз лурман"
+            ],
+            "genre": [
+                "драма",
+                "комедия",
+                "мелодрама",
+                "музыка"
+            ],
+            "decade": [
+                "1990е"
+            ],
+            "country": [
+                "австралия",
+                "великобритания"
+            ]
+        }
+    },
+    {
+        "title": "Вонг Фу, с благодарностью за всё! Джули Ньюмар (1995)",
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/d1463163-c587-481e-9945-8bf010270fe0/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/3981e3b3-1aff-42c4-a0e4-c7c621b2862f/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/c633e078-0740-47d8-b394-66c6687d7f4d/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/81458f10-8d46-467a-8097-65826e726b17/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/23cacc95-2741-4e8b-903c-6417bbd2e189/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/677b5fe9-95cc-462d-a8aa-066c5dedc8d1/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/0e174aff-20d5-46bd-8c05-96cc3fb9ac36/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/7dc0ab30-cc26-4be3-86f2-4b5e188e4387/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/53289f79-8e2a-44db-8bc4-23c0534d600a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/20308473-1fd4-4849-8c4c-d28326f0a368/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/9564aef5-ba3e-4911-aeb2-9ade3943aa9a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/ba03fcab-c745-4e1c-9b9a-b241c711a904/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/e6a9f702-e9dc-4614-8fec-3002c807aa4c/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/96d56587-f97f-4211-b6ad-9b1dd1ffb5aa/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/6ccf7cfb-707c-493a-805c-dfc51593399c/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/fc727fbd-a9cc-4391-bd01-790069d70a48/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/a3a23ff1-f116-4147-9469-9cc07d8e60c0/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/d90b9a25-babe-4813-8160-5f12200cb0c1/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/4c10d0f5-fe44-471d-81bb-437ee4483d29/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/d03a4c5c-3e31-4565-a787-19ce17e9a1ef/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "бибэн кидрон"
+            ],
+            "genre": [
+                "драма",
+                "комедия"
+            ],
+            "decade": [
+                "1990е"
+            ],
+            "country": [
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Клетка для пташек (1996)",
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/7b56d3e9-6a8d-450f-8c65-600a88b11cc4/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/990f4537-b002-405a-8c6e-ad2d366e7b52/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/c7f7acf9-9724-407b-9772-a5702ff2cdfd/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/a20a5a2a-c120-437b-b767-20691b134c12/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/8bf751ed-928f-4bfa-9311-e8dad1d8eb66/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/90a6ed2e-02a7-4492-9de9-e77470803e34/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/bc18bb98-e4e2-4dba-91ec-feb6d7cff3b8/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/efb92b1c-7b5b-46fa-9c46-da30556c667b/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/c5811a99-322d-4501-90d4-730b0ee0fe02/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/0edf0c80-b3d9-42c8-82f5-fe3455b921d3/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/8d4390f4-59c4-428e-92e4-97d3358bcc27/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/39744d67-e597-4534-bb35-c8d7abc955ba/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/891256b0-8975-4990-a99a-d13be1c00ac5/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/8d8e562f-3e5a-4d4a-9b9e-e06b9ade7bb2/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/451cdd4c-000c-4fdd-bb49-104027e26414/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/f8a0f276-0c15-4723-ae6d-143ee0727317/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/f4f86418-8011-40d6-882a-c55201209519/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/fe43b988-dc63-4a61-b933-4eb986de22ea/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "майк николс"
+            ],
+            "genre": [
+                "комедия"
+            ],
+            "decade": [
+                "1990е"
+            ],
+            "country": [
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Блеск (1996)",
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/31d1277c-2114-4f4a-9328-5a4cfed68da8/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/7215dfbb-c09c-4f50-b02a-11698f95054a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/cd945efe-cbe3-40e2-8c55-1b19d8cef6f0/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/dcbc7b9f-5380-46c9-8845-6ee8a4778cbc/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1898899/aaa9f05b-ecd9-4dc8-842e-e6ff36022785/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/08e4adf8-d996-4186-bd02-ab71964d57bf/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/400f532e-59ec-481e-997e-05476b9533b7/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/13de2017-5a8e-4e73-a646-5e7582425ede/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/80209a15-0ab1-4427-824e-a01fdfad440a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/71ff685c-43ff-407a-9ed5-9a0125509c21/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/d7ed5835-8317-439f-af72-fb8aa5b159c5/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/39969574-1831-447e-9c1e-e924c5fc0634/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/623d2ac7-35ac-4c72-bee3-7e8d8a07619c/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/e17b6c31-c792-4d69-bc7a-1cd0cd8fb7f3/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/ebb509e6-c449-456d-a3f2-fbb7761fbc50/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1599028/53c24ab5-1a2a-4c19-9994-7c6943bbe6b1/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/4740bbb8-d35f-4f58-a324-103477fe2630/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/2342819b-aa6a-4eff-8948-f294c936ea0e/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/840d4776-c27a-4707-b5e8-f15d9750bb9b/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/1166e400-d81d-4a14-af45-add0e66fc0b6/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "скотт хикс"
+            ],
+            "genre": [
+                "биография",
+                "драма",
+                "музыка"
+            ],
+            "decade": [
+                "1990е"
+            ],
+            "country": [
+                "австралия"
+            ]
+        }
+    },
+    {
+        "title": "Всё о моей матери (1999)",
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/a5ba460a-3c11-4937-b3a9-eafaa914c5ad/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/b75994d7-d21d-4d58-b296-18741aa061af/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/3cd97c8d-ce88-4c16-8982-32abe06fcd25/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/d3846a51-6c55-4e84-9e42-5b993f7f68cd/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/9d373ad6-af86-4061-8359-126e8bf841de/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/cc114738-791f-442e-8889-d1ffabcf8eb1/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/ebb87888-fd8c-45e5-8085-5fb280b8e663/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/e47e0503-22b4-473e-a4e8-fcd3f9e06a43/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/77e779db-db8c-4fb2-a653-cdbc90a1272f/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/eb6cf177-918e-44e8-b7e2-efb39a6d67bd/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/1ac35a08-4017-44ab-8296-994fa4db692f/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/6a1de48e-32bc-4dc8-ac2f-c2c63b0632f3/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/cfb17520-0b1e-4560-83e1-c9c8a1a1499c/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/98eacce5-0374-4cdf-9a0a-e1da7f57052c/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/48838bd4-3366-40fa-af75-b11293ea6ddc/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/7c077154-551e-4af3-adce-788abb57508d/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/9e72d72f-375c-42e8-8895-f1514889d66c/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/46584a9a-7151-4854-9039-dfcc514b9078/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/8edc34e8-f6fd-4c3f-8ff8-b81c8d506d4f/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/3cbccca9-abd5-464e-93bf-70378a2680f3/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "педро альмодовар"
+            ],
+            "genre": [
+                "драма",
+                "мелодрама"
+            ],
+            "decade": [
+                "1990е"
+            ],
+            "country": [
+                "испания",
+                "франция"
+            ]
+        }
+    },
+    {
+        "title": "Возвращение (2006)",
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/4835aa7e-4a26-4866-bfbd-02a39d4e504a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/e989781c-7da4-4aa5-8124-63f0c0148407/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/ccceef92-3bc6-45b5-815c-73e44ad84301/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/22fbfeea-ad36-41c3-bb70-fa2e69a5ff8e/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/c0d91a23-0a68-474c-b530-0e196bde2943/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/15ca2e06-2099-43c8-8fc0-c635814a6b32/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/ba3b1eeb-8efc-4a04-9617-5c714342dcb3/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/b2f4f069-0e16-4f5c-9e78-e20d39972f1b/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/018ecf0a-d955-4d92-8cf3-d4e7b60c068f/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/0cf36ae2-64b0-4c1e-bf2b-48e547050dca/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/a7f19ffb-7c24-4672-9c4f-9b94f10faec5/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/14adba97-f244-47b3-939b-8119a4c051a8/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/b094dfe6-d942-46c1-8881-586672c85268/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/3f394305-1a61-4bc6-a80c-714da22601c7/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/fb8ad033-78a1-4b13-a971-d51ab5f1734e/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/a36fd06d-5080-4f54-ac26-378a32cf7de7/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/4eacc2f9-3fb6-4d08-8372-d47898fd4bc2/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/d3705359-b6de-4d56-bef3-141d12f5ccef/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/5dcf3d79-8b40-442f-94fd-27be3801eafb/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/d4daa34a-d043-49e2-a204-81e7aafc6631/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "педро альмодовар"
+            ],
+            "genre": [
+                "драма",
+                "комедия"
+            ],
+            "decade": [
+                "2000е"
+            ],
+            "country": [
+                "великобритания",
+                "испания"
+            ]
+        }
+    },
+    {
+        "title": "Дурное воспитание (2004)",
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/2ff10739-9b9e-4100-b387-9c61df9bab03/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/31fc2e99-c2bc-4332-8568-8da471f47c3c/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/bd647d64-3ce4-4d8d-9b12-18228ffe4cf0/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/c2816b29-172b-46b7-a784-56317f4b7931/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/4415f9aa-e455-48a3-8e4a-ac20c4b9d5bc/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/6baf727c-a927-4d59-95a9-1d78a14c989d/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/3ecc5054-bc47-45c9-acd7-780b6be3105b/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/a76bf29e-8d18-41ea-bf6a-994af5a2bcf5/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/962b3df8-9a7e-430f-b079-214a498176cb/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/d6c06289-a7a4-4406-a14b-d73bbeb7688c/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/ab9d8d87-ef53-41fa-87fa-3ab4851c73c0/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/eb3c0ea5-35af-420a-bfcb-cf83b2ad1845/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/bd5198f5-7258-45ca-ae1a-83d163a111f9/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/a4c7f93f-ebbe-4f46-8dba-7d2e43850e84/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/25260ad1-1fd9-42f0-b9c2-7b6cb822d6de/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/7b977bd1-35ff-4bfc-a4c5-dad19f8ac18e/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/4c59fd39-2cfb-4b43-a677-b1ae174fbfc5/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/cf05097e-52a0-43f1-9ef9-869c548ba820/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/1c50f013-da97-441c-a110-4128e9910662/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/8f1f9c9d-0f5e-4234-9e0b-08fe2925c528/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "педро альмодовар"
+            ],
+            "genre": [
+                "драма",
+                "криминал"
+            ],
+            "decade": [
+                "2000е"
+            ],
+            "country": [
+                "бельгия",
+                "испания"
+            ]
+        }
+    },
+    {
+        "title": "Кожа, в которой я живу (2011)",
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/2279a820-f10e-4e42-ac97-2441e4ee5a97/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/fa151c12-2d8d-4288-b7ac-5db6892d8fd8/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/4f7320ba-452b-48f9-85ae-f6c30af2c709/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/28f6d725-2d52-4634-aecd-afad4abf9e0c/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/4c17721d-1705-4bb7-bcdc-8ecb5daea068/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/b4bfa0f9-f4bb-4d4a-aad9-3ab2cfeba83f/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/7d474b5b-0853-4235-af4e-58a883af1ad9/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/63797359-cba5-490f-bc22-cec1ca60486e/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/6b0a6d33-53aa-453e-89e3-36403da3a534/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1599028/fc7dc7fd-40b4-4985-9efe-6b40733b2522/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/b49342a5-084b-4dec-a24e-4943a6f6b473/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/de11bb39-5419-481f-827c-9bac491251a3/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1898899/d06eace7-6d85-4d1f-bb61-736ce983e28a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/a1e408d8-1180-4121-a4f1-c693468bee54/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/9798e7d6-9eec-49c0-bc52-33a3db81bc12/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/9e938170-b539-4c25-8539-84b1afd1f42a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/a73ba40c-1efe-44b5-822d-36ac8f022437/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/1e9f1c2c-ce39-4668-bbc5-643ef2fbe6f0/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/b8f956e2-069e-4724-b901-ea2cf5dd7e47/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/4de71098-9e26-47e4-acb4-3203f138c0f4/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "педро альмодовар"
+            ],
+            "genre": [
+                "драма",
+                "криминал",
+                "триллер"
+            ],
+            "decade": [
+                "2010е"
+            ],
+            "country": [
+                "испания",
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Море внутри (2004)",
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/a87facc2-3f6e-42c1-a2c4-4fdfeab321b6/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/5f20ddfc-f134-413d-ab29-637f337bc298/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/78c0dfc8-608b-403c-804a-0c664cf01f95/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/d7b1ae1d-8e51-4c01-bc85-764b2f195d96/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/31d73833-6b5a-41c1-93dc-0750bee8aef2/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/7679e093-452b-4e30-94bd-78e369d99ab2/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/43891dcf-f06a-4d8c-b0c3-d499fb53a9dc/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/d9c31fa5-9f4a-4be3-aca3-6288e0c4eaf5/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/e5bee3e5-0923-41d8-9ab4-26ce2ad5cfe4/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/7c659663-0260-4776-9211-7774db6a16a7/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/88f64198-fce3-45c8-88be-5c8925d6a12c/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/d539fd29-ec6e-48ee-8df9-2b0c80962b52/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/77c9ccb6-b4bb-4262-b8f6-859f6bcedaa3/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/15c541a3-e9dd-40bd-b20b-c7b43144e5b0/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/fe51f74e-9d46-4d1f-98f3-f6cba7b60535/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/fa820474-f985-41bb-aca1-cae7c0bcdd0a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/4424304d-b3c6-463e-8caa-574a346e7c98/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "алехандро аменабар"
+            ],
+            "genre": [
+                "биография",
+                "драма"
+            ],
+            "decade": [
+                "2000е"
+            ],
+            "country": [
+                "испания",
+                "италия",
+                "франция"
+            ]
+        }
+    },
+    {
+        "title": "Сочувствие господину Месть (2002)",
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/56907f41-3dcb-4524-8aba-3d0ab360515f/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/d4dfd876-3966-4377-8492-65bde0a29ad7/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/a9ce57bf-91b0-407e-aecd-49de12987c21/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/f310403e-48f3-42bd-bbf6-e3275268d09b/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/68fb2b27-45b5-4c15-ab90-e3d23b4cfc09/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/1674d135-45b0-4737-8e2b-831619aa9cd8/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/c2d89e88-4fd8-499b-af26-76d3f224f527/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/c04ae6e4-38c0-46ff-8a4d-d7009d2a1722/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/16853673-bc6e-4091-b5f0-8fbb8a294b82/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/b13169c0-9d27-4fd1-bfd9-05b7b0804be4/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/c9bd0e8e-0c5e-47c6-bcda-f4122b3a38ba/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/5900d911-c290-42cc-b4bf-d299e71fdf48/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/b2277a1f-4e1b-4dc3-9789-3bfa8ce15a1e/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/b999abdc-78b4-4e76-b712-e0722bae1c7b/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/0daa46c7-d495-4afb-a769-c46c7efd8542/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/0da27bf5-e897-4434-b302-58ba583a19a2/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/b901d05f-ea9a-4679-8801-7a9211ee73de/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/cf95fa15-1171-413d-9880-e95ea71f1027/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/05b1b2ee-2313-4680-8e16-b749f280a189/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/af1addcb-f6c8-4b74-8797-c443dbd63f6a/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "пак чхан-ук"
+            ],
+            "genre": [
+                "драма",
+                "криминал",
+                "триллер"
+            ],
+            "decade": [
+                "2000е"
+            ],
+            "country": [
+                "корея южная"
+            ]
+        }
+    },
+    {
+        "title": "Сочувствие госпоже Месть (2005)",
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/3941d942-c1de-4f24-99b7-ed11b492e2ce/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/1de7f861-10c0-4a52-84e0-0a64807ac271/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/6cd850ac-7bef-4a16-90e5-cb05df49ef5c/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/57d6a5b8-0582-48c1-8b28-43125f0590a3/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/fc160ead-a0c7-4064-97aa-506f7f7b8ca4/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/74fb1af6-ce28-45b2-bc84-ff4a3f4145a0/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/60eccbfe-a597-4b50-a5ef-521d85c9c2c4/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/dc291d55-d647-4a1e-8ad7-e204c97683a6/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/1dc561c2-c5c5-4850-8497-ac4019361fe2/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/509ec496-8ed0-4eb4-a32b-7c82d268e33a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/52480c56-5b9c-436f-9953-4ae98f0afae6/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/61b3b4cd-1c26-4367-b954-9b3b9dd4f5de/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/9ad73cb5-615b-4a73-ade9-d7e775d08e5f/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/85f8e807-cf4c-4bc0-b363-490b434beb10/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/0500666d-4d91-48c8-8e2e-decad50f6fe6/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/68b3931f-1285-4459-8ab7-5660cb893d4b/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/c943785f-f28c-4d4a-a74f-ba25ddd27229/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/d3f049d5-312d-4315-bd9f-c7efff2d0e96/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/c362c871-b784-4657-b374-759cf31ba3ca/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/fe1af17c-0074-4841-afff-cea8c5a0215f/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "пак чхан-ук"
+            ],
+            "genre": [
+                "драма",
+                "криминал",
+                "триллер"
+            ],
+            "decade": [
+                "2000е"
+            ],
+            "country": [
+                "корея южная"
+            ]
+        }
+    },
+    {
+        "title": "Воспоминания об убийстве (2003)",
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/faad1948-3dc9-440a-8742-abf1b2feba02/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/f2c9016b-3ffb-400f-a8af-275824e3fe9e/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/2e23e462-9c94-45f0-a87d-9d4d3091809a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/2bfd79fd-4dec-45ba-8356-a9f89f53b12a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/80a6237d-75c4-4376-ad7a-9c684fcb2010/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/8c1adc9f-3c5f-4320-a4cf-7dd06d27edc5/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/ed0e41d0-f8b9-4b28-8449-3971c8ed544f/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/941c9f3a-89bd-409c-982f-999c82e69109/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/adfc0e0b-3235-40a4-b8ec-6c07efe5c213/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/584f33d5-7d19-4d8d-bd0f-1d59527ca36b/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/1b2b7a17-68a9-45f1-a967-26ca6abc1209/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/21801da3-8d6a-4a27-847a-3f47340a8371/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/446793c3-93da-4b25-8ece-758efcbf3427/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/21d8de71-9eea-4ca2-b91d-9740aa25561d/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/07a6d408-d2d6-4157-ba78-cf8a79fbce41/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/3effca94-aa09-4127-a267-80a187ea523f/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/3effca94-aa09-4127-a267-80a187ea523f/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/07a6d408-d2d6-4157-ba78-cf8a79fbce41/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/21d8de71-9eea-4ca2-b91d-9740aa25561d/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/446793c3-93da-4b25-8ece-758efcbf3427/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "пон джун-хо"
+            ],
+            "genre": [
+                "детектив",
+                "драма",
+                "криминал",
+                "триллер"
+            ],
+            "decade": [
+                "2000е"
+            ],
+            "country": [
+                "корея южная"
+            ]
+        }
+    },
+    {
+        "title": "Я видел дьявола (2010)",
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/5c818f76-269e-4533-9b09-868a323e336f/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/dd198747-fb93-4140-bdbc-f75ad4f50ba0/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/c27fd29d-ddee-44d9-aa04-5ed0ab8f5bec/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/c8633066-c165-485d-a204-48954ceea217/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/3161370f-473c-4b8c-ad63-596d06932ddc/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/1d1ed0fe-a828-4c38-96a8-4a10533ecf02/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/905d2fd1-57ba-4a90-942f-277ebdd59f0e/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/19b57b7d-512a-4e77-a7c1-4af2b0e415c8/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/d5e2eef1-6fed-43a7-a2cb-e41016f6efb3/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/a7cfbc33-7ee9-4d36-bbef-3fbb491466c8/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/c7384852-e36f-4a5b-b54d-ab8b4bd27550/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/7792fd12-6b0d-4864-9713-94298660cf58/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/03aa42e5-46a6-4ec8-982e-faca2f6deaa7/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/5656b9a6-b1d1-4a67-9f8d-fa9b18763ef6/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/cd37112c-1589-4e8b-8c45-07996529316f/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/32b93436-d6fe-4c7c-80b2-4aee45407f6f/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/e9912f83-90ad-484b-b0ba-309fe06adebf/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/22fbeb51-032f-40ea-b154-6b846bdf0c50/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1898899/56d3dced-4497-4b0d-a861-8bfabfd0bbca/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/7ecb2924-bdd3-4b46-ad62-fc4525673020/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "ким джи-ун"
+            ],
+            "genre": [
+                "боевик",
+                "криминал",
+                "триллер"
+            ],
+            "decade": [
+                "2010е"
+            ],
+            "country": [
+                "корея южная"
+            ]
+        }
+    },
+    {
+        "title": "Преследователь (2008)",
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/6eb281ba-2e6b-453d-a465-0affd11af819/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/047fa362-ebbb-4fe1-a070-8fcc1bf8ffee/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/6a83858b-a1b2-4f6b-90ed-e967d94d1b37/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/47e2b1d0-6380-43fa-8605-be2f3a19680e/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/6195318c-4d0d-4d8a-9dd7-5f285627fe55/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/86a65bcc-0520-444c-84eb-46af7f954ce2/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/fc3a3b30-0c73-426f-9b52-d2d81a42a57f/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/7c76292b-27da-4478-857d-4526824e94a7/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/9bc0b417-fea4-42ee-b616-6662795e9b93/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/f81dd8e2-52ac-4298-b43a-d2c32857e9cd/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/e47c39f5-ddfe-464e-8f94-ee1110f05d70/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/5efd9484-420b-4fb6-a95a-61f0c6ed1631/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/390e0465-9965-4699-aa75-3408809418e9/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/fb3ef133-98f3-4c3f-a563-eb6f19e97445/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/4f0ee6e6-4c2d-415f-aebc-817c7ff1793c/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/b3df6e37-5b22-406a-ac90-420edb1b207a/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/7a38bb61-7b58-405e-963c-c0c3f3594ab4/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/263ab386-1645-4cce-bef3-f0153dfd69b3/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/a9e4f3df-6061-434d-96e5-4ed02b5a30eb/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/d898a770-7b15-4a04-8ee3-e1633d9b9968/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "на хон-джин"
+            ],
+            "genre": [
+                "боевик",
+                "криминал",
+                "триллер"
+            ],
+            "decade": [
+                "2000е"
+            ],
+            "country": [
+                "корея южная"
+            ]
+        }
+    },
+    {
+        "title": "Бегущий по лезвию 2049 (2017)",
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/10768063/0c12ac22-06ca-4d8a-bb73-167463c72b71/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/4483445/bb3faf22-28fd-4dd0-8015-815dc57374f5/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/10900341/aed7ce30-f7ab-4b5e-817a-1f79f44e34e8/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/d82dbecf-e973-4cd4-8b7c-2a05c6bb06d3/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/4774061/f3ef3d0c-3468-47fa-98d8-956bcbaa7278/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/9fedd9e1-6d80-4b32-bf89-48e5a39554a9/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/7277b8ef-01fb-474e-b359-6018517fd23f/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/cfd93b93-76d2-488b-ac2f-4cf5b3aa082e/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/7b0e1c66-7623-4305-b4f7-ca1b10289a7f/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/804d8520-7d6f-478c-97a4-15f2e4b544c8/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/22b81bf6-3993-4d17-8fae-d999b0d54645/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1898899/58d96333-2473-44e2-893b-e1d6f9b0f424/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/c68ae2b2-ba4d-43d1-850c-2101e5dad522/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/8bb29017-e126-45b9-8304-f685ec6661a6/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/91e17d58-e71d-45a5-95a2-bdd3cfb7f4f5/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1704946/2b1f5363-5f32-4db6-be16-72dea6574e0d/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/5f01a723-7fd0-4941-8656-39e9878b4042/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/62aa857d-5e3f-40d3-9dc2-50e942f0f9a8/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/f730a5f9-16d4-4383-896d-a0531b1dd8da/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/783f5310-1dd5-4c71-aa4c-90f979354451/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "дени вильнёв"
+            ],
+            "genre": [
+                "боевик",
+                "драма",
+                "триллер",
+                "фантастика"
+            ],
+            "decade": [
+                "2010е"
+            ],
+            "country": [
+                "испания",
+                "канада",
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Интерстеллар (2014)",
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1599028/c0e0439c-f215-466b-9e18-0c8381dd062d/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/9b63fdfb-e26a-47c0-9c0a-66cae04415fb/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/1f7d49a5-0b69-4657-bf2d-c3e2fa8f0d5c/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/88d2c63f-eaa3-4fb0-8d97-1dedd5217688/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1599028/867c4499-3451-4073-9ec5-abe3b07b3a7f/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/0ca314f4-c4df-40be-8acd-14d9352dff4b/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1599028/02820eb9-4fe1-4faf-96f9-a35322020231/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/5a274637-571e-4099-9597-addff3128d1e/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/b55d68e7-55d8-4eb0-a1b8-c6db64ff40d3/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/3fc9003a-a5a9-4903-a1ef-a2775961810d/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/7957adef-ab6c-4ab1-8573-6b5feb441d10/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/d637ee8b-8511-476f-8bd4-c77282b910c4/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/45023ac5-0546-4e3b-95d8-d88a7eb16a33/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/296ffcbf-fe2f-4d0f-9688-031637c13235/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/aa94979f-ea7b-4d3e-ad57-77d76490f990/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/b618673b-e2e2-45db-80bf-caf992634bc3/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1599028/2d654628-4db9-4165-a1ae-6abf1103aaa2/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/ab85dc32-b0a5-44eb-92cf-9f3b9525edc1/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1898899/9275bf40-bfd4-4410-892d-58846f4743ba/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/20da653b-0921-436a-b157-460f26d88cfc/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "кристофер нолан"
+            ],
+            "genre": [
+                "драма",
+                "приключения",
+                "фантастика"
+            ],
+            "decade": [
+                "2010е"
+            ],
+            "country": [
+                "великобритания",
+                "канада",
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Аннигиляция (2018)",
+        "images": [],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "alex myrick"
+            ],
+            "genre": [
+                "боевик",
+                "короткометражка"
+            ],
+            "decade": [
+                "2010е"
+            ],
+            "country": [
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Контакт (1997)",
+        "images": [
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/cfc21eb4-03fa-495c-a871-191b1784f785/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/c455f1f0-cc5d-4543-8749-cdf4d52102c4/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/727cde1a-6cd5-48a0-a843-de0416e431d2/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/048b46f8-fdc9-4ccc-bd3a-353edb224441/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/f513f88e-222c-4180-a05f-1be7dc615bf4/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/c2b74003-69ad-423f-92b0-9ffdaf9ab42d/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/862aa8fa-c0e1-439d-afc6-31ee85cc5cbd/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/843eda0b-20f4-4ad4-825a-d9e2ac19d101/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/9de7b6ae-af92-46f0-b111-ab2fd13cc27b/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/bf98b4fb-b441-40ba-8e79-003c131c76c7/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1773646/2ad44bab-13a1-43ec-b43b-904a4635ab15/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1629390/f95b6950-108f-4c20-918c-0f34bf1a79e3/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1704946/625e4c9d-6517-4fe9-9dcf-6386e3346f7d/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/3c59e7b4-ffa0-4704-a339-a8ab6c40e839/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/a0a87fdc-b290-4af3-8dc4-75be80d45ba1/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/4fe5d810-4686-4d31-9f93-02facfbafd6b/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/91070835-c341-40b7-80ad-5633474f7b3a/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1946459/9a814eee-7d18-4f0e-9d4a-664b1d7a5a7c/orig",
+            "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/02a1bc37-dce0-496b-9bf2-637d739eb287/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/02a1bc37-dce0-496b-9bf2-637d739eb287/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "роберт земекис"
+            ],
+            "genre": [
+                "детектив",
+                "драма",
+                "триллер",
+                "фантастика"
+            ],
+            "decade": [
+                "1990е"
+            ],
+            "country": [
+                "сша"
+            ]
+        }
+    },
+    {
+        "title": "Марсианин (2015)",
+        "images": [
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/4303601/4ac0e38c-97fd-45da-abee-d9fb481bcaf6/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/4303601/09e5c08b-99b5-4477-836a-643a2577f467/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1629390/60452ce6-685a-4e9f-9816-7e2b707bd900/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/296eef80-bd33-48db-b010-741e9a21f9a0/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/7b0deecf-4294-4b7d-a356-ced0f8048546/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1946459/5de1691f-b799-4668-861b-748a3046ef83/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/b029d80f-f739-41b7-8fd1-b4b396421e79/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/48ee982c-4f6c-4ca1-b6d4-bccf90ca15f4/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/a52f2223-cee4-44b7-a5bc-dcc323ca11b4/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/a3c3f618-105a-4bb2-b452-29214fd109ad/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/9e43c3a8-a982-4f8a-8ee2-85078618af7d/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/726982c8-9912-41c3-b572-59836fd51bd9/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/d7707b4d-2a91-4079-82ea-2bc7f88653d6/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/0337d4d8-44b1-4da3-9daa-70fd6a456b2c/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1599028/c753b1b6-8eeb-42bb-b016-e9220bd2f6ae/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1777765/49e5d61a-7162-4c48-8d42-1c039460b67f/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/ce2ec30c-e08f-4cee-ae2c-7c3002ab7bd9/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1900788/867e2621-fbe6-4607-918d-e16822ba4cf1/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1773646/1da26710-f550-4c3d-a7a3-fc7e2aaed1bf/orig",
+            "https://avatars.mds.yandex.net/get-kinopoisk-image/1600647/e204d039-d263-4a52-aee1-354b2f6e64e2/orig"
+        ],
+        "tags": {
+            "franchise": [],
+            "director": [
+                "ридли скотт"
+            ],
+            "genre": [
+                "драма",
+                "комедия",
+                "приключения",
+                "триллер",
+                "фантастика"
+            ],
+            "decade": [
+                "2010е"
+            ],
+            "country": [
+                "великобритания",
+                "венгрия",
+                "иордания",
+                "сша"
+            ]
+        }
+    },
+    {
+        title: "Приключения Присциллы, королевы пустыни",
+        image: "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1898899/038d531a-06fc-44f1-90c2-f67f0e140f85/3840x",
+        tags: {
+            director: ["стефан эллиотт"],
+            genre: ["комедия", "драма"],
+            decade: ["1990е"],
+            country: ["австралия"]
+        }
+    },
+    {
+        title: "Поговори с ней",
+        image: "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1900788/58fec656-ad49-4f25-bf6f-d99f6cc4c78a/576x",
+        tags: {
+            director: ["педро альмодовар"],
+            genre: ["драма"],
+            decade: ["2000е"],
+            country: ["испания"]
+        }
+    },
+    {
+        title: "Олдбой",
+        image: "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1777765/25e26223-7abd-45e6-97c7-def367f34242/3840x",
+        tags: {
+            director: ["пак чхан-ук"],
+            genre: ["триллер", "драма"],
+            decade: ["2000е"],
+            country: ["корея"]
+        }
+    },
+    {
+        title: "Прибытие (2016)",
+        image: "https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/1600647/240e2b8e-ffe4-43af-b490-97df3fe1445e/3840x",
+        tags: {
+            director: ["вильнёв"],
+            genre: ["фантастика"],
+            decade: ["2010е"],
+            country: ["сша"]
+        }
+    }
+];
+
+function safeGetStorage(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+}
+function safeSetStorage(key, val) {
+    try { localStorage.setItem(key, val); } catch (e) {}
+}
+
+let playerName = safeGetStorage("kinoquiz_player") || "";
+let score = 0;
+let lives = 3;
+let availableFrames = [];
+let currentMovie = null;
+
+let used5050 = false;
+let usedSkip = false;
+let timerInterval = null;
+const QUESTION_TIME = 15;
+
+window.onload = () => {
+    if (playerName) {
+        const inputEl = document.getElementById("player-name-input");
+        if (inputEl) inputEl.value = playerName;
+    }
+};
+
+function loginAndStart() {
+    const input = document.getElementById("player-name-input").value.trim();
+    if (!input) {
+        alert("Пожалуйста, введи свой никнейм!");
+        return;
+    }
+    playerName = input;
+    safeSetStorage("kinoquiz_player", playerName);
+    document.getElementById("display-name").textContent = playerName;
+    document.getElementById("auth-screen").style.display = "none";
+    startGame();
+}
+
+function changePlayer() {
+    document.getElementById("game-over").style.display = "none";
+    document.getElementById("auth-screen").style.display = "block";
+}
+
+function shuffle(array) {
+    const arr = [...array];
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+}
+
+function calculateSimilarityScore(targetMovie, candidateMovie) {
+    let totalScore = 0;
+    for (const category in TAG_WEIGHTS) {
+        const targetTags = (targetMovie.tags && targetMovie.tags[category]) || [];
+        const candidateTags = (candidateMovie.tags && candidateMovie.tags[category]) || [];
+        const weight = TAG_WEIGHTS[category];
+        const matches = targetTags.filter(tag => candidateTags.includes(tag)).length;
+        totalScore += matches * weight;
+    }
+    return totalScore;
+}
+
+function getSimilarWrongMovies(targetMovie) {
+    const candidates = moviesDatabase.filter(m => m.title !== targetMovie.title);
+    const scored = candidates.map(movie => ({
+        movie,
+        score: calculateSimilarityScore(targetMovie, movie),
+        randomTieBreaker: Math.random()
+    }));
+
+    scored.sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        return b.randomTieBreaker - a.randomTieBreaker;
+    });
+
+    return scored.slice(0, 3).map(item => item.movie);
+}
+
+function startGame() {
+    score = 0;
+    lives = 3;
+    used5050 = false;
+    usedSkip = false;
+
+    const btn5050 = document.getElementById("btn-5050");
+    const btnSkip = document.getElementById("btn-skip");
+    btn5050.disabled = false;
+    btn5050.textContent = "🌓 50 на 50 (1)";
+    btnSkip.disabled = false;
+    btnSkip.textContent = "⏭ Пропустить кадр (1)";
+
+    const buckets = { 1: [], 2: [], 3: [], 4: [], 5: [] };
+
+    moviesDatabase.forEach(movie => {
+        if (movie.onlyDistractor) return;
+        let level = movie.difficulty || 3;
+        if (level < 1) level = 1;
+        if (level > 5) level = 5;
+
+        const framesList = Array.isArray(movie.images) ? movie.images : [movie.image];
+        const validFrames = framesList.filter(imgUrl => imgUrl && typeof imgUrl === "string" && imgUrl.startsWith("http"));
+
+        if (validFrames.length > 0) {
+            const randomUrl = validFrames[Math.floor(Math.random() * validFrames.length)];
+            buckets[level].push({ movie, imageUrl: randomUrl, difficulty: level });
+        }
+    });
+
+    availableFrames = [
+        ...shuffle(buckets[5]),
+        ...shuffle(buckets[4]),
+        ...shuffle(buckets[3]),
+        ...shuffle(buckets[2]),
+        ...shuffle(buckets[1])
+    ];
+
+    if (availableFrames.length === 0) {
+        alert("В базе не найдено ни одной ссылки на кадр! Проверь массив moviesDatabase.");
+        return;
+    }
+
+    updateStats();
+    document.getElementById("quiz-area").style.display = "block";
+    document.getElementById("game-over").style.display = "none";
+    nextQuestion();
+}
+
+function updateStats() {
+    document.getElementById("score").textContent = score;
+    document.getElementById("lives").textContent = "❤️".repeat(lives) + "🖤".repeat(3 - lives);
+}
+
+function startTimer() {
+    clearInterval(timerInterval);
+    let timeLeft = QUESTION_TIME * 10;
+    const totalTicks = QUESTION_TIME * 10;
+
+    const timerSecEl = document.getElementById("timer-sec");
+    const timerBarEl = document.getElementById("timer-bar");
+
+    timerSecEl.textContent = QUESTION_TIME;
+    timerBarEl.style.width = "100%";
+    timerBarEl.style.backgroundColor = "var(--accent)";
+
+    timerInterval = setInterval(() => {
+        timeLeft--;
+        const secondsDisplay = Math.ceil(timeLeft / 10);
+        timerSecEl.textContent = secondsDisplay;
+
+        const percent = (timeLeft / totalTicks) * 100;
+        timerBarEl.style.width = percent + "%";
+
+        if (secondsDisplay <= 5) {
+            timerBarEl.style.backgroundColor = "#ff3b30";
+        }
+
+        if (timeLeft <= 0) {
+            clearInterval(timerInterval);
+            handleTimeOut();
+        }
+    }, 100);
+}
+
+function handleTimeOut() {
+    const allButtons = document.querySelectorAll(".option-btn");
+    allButtons.forEach(btn => {
+        btn.disabled = true;
+        if (btn.textContent === currentMovie.title) {
+            btn.classList.add("correct");
+        }
+    });
+    lives -= 1;
+    updateStats();
+    setTimeout(nextQuestion, 1400);
+}
+
+function nextQuestion() {
+    clearInterval(timerInterval);
+    if (lives <= 0 || availableFrames.length === 0) {
+        endGame();
+        return;
+    }
+
+    const currentItem = availableFrames.pop();
+    currentMovie = currentItem.movie;
+
+    const level = currentItem.difficulty || 3;
+    document.getElementById("difficulty-label").textContent = `Сложность: ${level}/5 (+${level * 10} очк.)`;
+
+    const imgEl = document.getElementById("movie-frame");
+    imgEl.onerror = () => {
+        console.warn("Битый кадр пропущен:", currentItem.imageUrl);
+        nextQuestion();
+    };
+    imgEl.src = currentItem.imageUrl;
+
+    const wrongMovies = getSimilarWrongMovies(currentMovie);
+    const options = shuffle([currentMovie, ...wrongMovies]);
+    const optionsContainer = document.getElementById("options");
+    optionsContainer.innerHTML = "";
+
+    options.forEach(movie => {
+        const btn = document.createElement("button");
+        btn.className = "option-btn";
+        btn.textContent = movie.title;
+        btn.onclick = () => checkAnswer(btn, movie.title === currentMovie.title);
+        optionsContainer.appendChild(btn);
+    });
+
+    startTimer();
+}
+
+function useFiftyFifty() {
+    if (used5050) return;
+    used5050 = true;
+
+    const btn5050 = document.getElementById("btn-5050");
+    btn5050.disabled = true;
+    btn5050.textContent = "🌓 50 на 50 (0)";
+
+    const allButtons = Array.from(document.querySelectorAll(".option-btn"));
+    const wrongButtons = allButtons.filter(btn => btn.textContent !== currentMovie.title);
+
+    const toHide = shuffle(wrongButtons).slice(0, 2);
+    toHide.forEach(btn => btn.classList.add("hidden-5050"));
+}
+
+function useSkip() {
+    if (usedSkip) return;
+    usedSkip = true;
+
+    const btnSkip = document.getElementById("btn-skip");
+    btnSkip.disabled = true;
+    btnSkip.textContent = "⏭ Пропустить кадр (0)";
+
+    clearInterval(timerInterval);
+    nextQuestion();
+}
+
+function checkAnswer(selectedBtn, isCorrect) {
+    clearInterval(timerInterval);
+    const allButtons = document.querySelectorAll(".option-btn");
+    allButtons.forEach(btn => btn.disabled = true);
+
+    if (isCorrect) {
+        selectedBtn.classList.add("correct");
+        const level = currentMovie.difficulty || 3;
+        score += level * 10;
+    } else {
+        selectedBtn.classList.add("wrong");
+        lives -= 1;
+        allButtons.forEach(btn => {
+            if (btn.textContent === currentMovie.title) {
+                btn.classList.add("correct");
+            }
+        });
+    }
+
+    updateStats();
+    setTimeout(nextQuestion, 1200);
+}
+
+function saveAndRenderLeaderboard() {
+    let leaderboard = [];
+    try {
+        leaderboard = JSON.parse(safeGetStorage("kinoquiz_leaderboard")) || [];
+    } catch (e) {
+        leaderboard = [];
+    }
+
+    const existingIndex = leaderboard.findIndex(entry => entry.name.toLowerCase() === playerName.toLowerCase());
+    if (existingIndex !== -1) {
+        if (score > leaderboard[existingIndex].score) {
+            leaderboard[existingIndex].score = score;
+        }
+    } else {
+        leaderboard.push({ name: playerName, score: score });
+    }
+
+    leaderboard.sort((a, b) => b.score - a.score);
+    leaderboard = leaderboard.slice(0, 10);
+    safeSetStorage("kinoquiz_leaderboard", JSON.stringify(leaderboard));
+
+    const listEl = document.getElementById("leaderboard-list");
+    listEl.innerHTML = "";
+
+    leaderboard.forEach((entry, index) => {
+        const row = document.createElement("div");
+        row.className = "leaderboard-row";
+        if (entry.name.toLowerCase() === playerName.toLowerCase()) {
+            row.classList.add("current-user");
+        }
+        row.innerHTML = `<span>${index + 1}. ${entry.name}</span><span>${entry.score} очк.</span>`;
+        listEl.appendChild(row);
+    });
+}
+
+function endGame() {
+    clearInterval(timerInterval);
+    document.getElementById("quiz-area").style.display = "none";
+    document.getElementById("game-over").style.display = "block";
+    document.getElementById("final-name").textContent = playerName;
+    document.getElementById("final-score").textContent = score;
+    saveAndRenderLeaderboard();
+}
+</script>
+</body>
+</html>
